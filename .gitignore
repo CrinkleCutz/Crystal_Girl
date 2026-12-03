@@ -1,0 +1,6 @@
+.DS_Store
+# Reference art stays local (not ours to redistribute)
+refs/
+node_modules/
+.env
+*.local

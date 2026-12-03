@@ -1,0 +1,30 @@
+:root{
+  --ink:#14232a; --deep:#1d3a3c; --stone:#e7b088; --lav:#a99cf0; --pink:#ff9ec7;
+  --teal:#7fead8; --gold:#ffd36b; --cream:#fff4e3;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
+  font-family:"Nunito",system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:calc(20px + var(--safe-t)) 20px calc(20px + var(--safe-b));z-index:10}
+.screen.show{display:flex}
+#title{background:radial-gradient(ellipse at 50% 120%, rgba(20,35,42,.0) 30%, rgba(20,35,42,.55) 100%)}
+.logo{animation:float 4s ease-in-out infinite}
+.logo-top{font-family:"Lilita One",sans-serif;font-size:clamp(46px,13vw,108px);line-height:.9;letter-spacing:1px;
+  background:linear-gradient(180deg,#fff 0%,#ffd6ea 35%,#c3a9ff 70%,#7fead8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #3b2a5c) drop-shadow(0 10px 24px rgba(169,156,240,.55))}
+.logo-sub{font-family:"Lilita One",sans-serif;font-size:clamp(22px,6vw,42px);color:var(--gold);margin-top:6px;
+  text-shadow:0 3px 0 #6b3d16,0 0 18px rgba(255,211,107,.5);letter-spacing:3px}
+.tagline{max-width:520px;font-size:clamp(14px,3.8vw,18px);font-weight:800;opacity:.92;margin:22px 0 26px;text-shadow:0 2px 8px #000a}
+.big-btn{font-family:"Lilita One",sans-serif;font-size:clamp(24px,6.5vw,34px);color:#3b2a5c;border:0;border-radius:999px;
+  padding:14px 54px;cursor:pointer;background:linear-gradient(180deg,#fff2fa,#ffb3d6 55%,#e98fbf);
+  box-shadow:0 6px 0 #8c4a7a,0 12px 30px rgba(255,158,199,.45);transition:transform .08s}
+.big-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #8c4a7a,0 6px 18px rgba(255,158,199,.4)}
+.link-btn{background:none;border:0;color:var(--teal);font:800 15px "Nunito",sans-serif;margin-top:16px;cursor:pointer;text-decoration:underline}
+.foot{position:absolute;bottom:calc(14px + var(--safe-b));font-size:12px;letter-spacing:4px;text-transform:uppercase;opacity:.55}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.spinner{width:46px;height:46px;border-radius:50%;border:5px solid #ffffff22;border-top-color:var(--pink);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading{background:var(--ink);z-index:50}
