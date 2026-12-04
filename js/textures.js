@@ -4,11 +4,15 @@ import { rng } from './util.js';
 // Procedural painted textures. If assets/textures/manifest.json lists a name,
 // the generated PNG (tools/gen_textures.mjs) replaces the canvas version once loaded.
 
-let manifest = [];
+// manifest: { name: "file.jpg" } (an array of names means "<name>.png")
+let manifest = {};
 export async function loadManifest() {
   try {
     const r = await fetch('assets/textures/manifest.json', { cache: 'no-cache' });
-    if (r.ok) manifest = await r.json();
+    if (r.ok) {
+      const m = await r.json();
+      manifest = Array.isArray(m) ? Object.fromEntries(m.map(n => [n, `${n}.png`])) : m;
+    }
   } catch { /* offline or missing: procedural only */ }
 }
 
@@ -22,8 +26,8 @@ export function tex(name, repeat = 1) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
   t.anisotropy = 4;
-  if (manifest.includes(name)) {
-    new THREE.TextureLoader().load(`assets/textures/${name}.png`, (img) => {
+  if (manifest[name]) {
+    new THREE.TextureLoader().load(`assets/textures/${manifest[name]}`, (img) => {
       t.image = img.image;
       t.needsUpdate = true;
     });

@@ -132,3 +132,21 @@ Track architectural and implementation decisions with context and rationale.
 - Sky/sun/fog/exposure lerp from golden hour to moonlit night as waves progress; crystals and lamps carry the light late game.
 - 14 % of harvests from wave 2 on are *Prismatic* (rainbow, +50 % damage, persists through uproot).
 - Petra quips when a shard is grabbed; raccoons taunt when one escapes; thieves hop in alarm on the grab; trash-can lid pops when a thief climbs out.
+
+### [DEC-008] Texture generator script: cheapest defaults, stops on auth/billing errors
+**Date**: 2026-12-03
+**Status**: Accepted
+
+**Context**:
+- User wants gpt-image-2 textures but is unsure about cost and free-tier eligibility.
+
+**Decision**:
+- `tools/gen_textures.mjs`: 6 textures max, `quality=low`, 1024², JPEG at compression 82 (keeps phone downloads small), one image per texture, `--dry-run` shows the plan without calling the API. Stops at the first 401/403/429 instead of retrying.
+- Manifest format moved to `{ name: file }` (array form still accepted) so JPEGs work.
+- Key only via `OPENAI_API_KEY` env var; never written to disk by the script.
+
+**Assumed (unverified this session)**:
+- gpt-image-2 accepts the same `/v1/images/generations` parameters as gpt-image-1 (`size`, `quality`, `output_format`, `output_compression`) and returns `data[0].b64_json`. If the first real run fails, check the docs link in the user's brief.
+
+**Verified**:
+- Override path: a temporary `grass.jpg` + manifest entry replaced the grass in the rendered scene; reverted afterwards.

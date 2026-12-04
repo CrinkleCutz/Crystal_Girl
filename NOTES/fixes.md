@@ -45,3 +45,17 @@ Document solutions that worked, with reusable patterns and code examples.
 
 **Reusable Pattern**:
 - Do screen-space alignment through `Sprite.center`, never through 3D offsets under a rotating parent.
+
+### [FIX-002] Headless growth "too slow" was the frame-time clamp, not a bug
+**Date**: 2026-12-03
+**Related Error**: —
+**Component**: js/main.js loop (`dt = min(delta, 1/20)`)
+
+**Problem**:
+- In a 1280-wide headless SwiftShader run, a 7 s seed was only 82 % grown after 8.4 s wall time, so a harvest tap became a hum.
+
+**Why**:
+- Software rendering ran below 20 fps; the clamp makes game time slower than wall time. Intended (avoids thieves tunnelling past towers on hitches).
+
+**Reusable Pattern**:
+- In browser tests, wait on game state (`plot.t >= 1`), not wall-clock seconds.
