@@ -41,6 +41,7 @@ export class Game {
   reset() {
     for (const t of this.thieves ?? []) this.scene.remove(t.mesh);
     for (const s of this.loose ?? []) this.scene.remove(s.mesh);
+    for (const s of this.shots ?? []) if (s.mesh) this.scene.remove(s.mesh);
     for (const p of this.world.pads) if (p.tower) { this.world.root.remove(p.tower.mesh); p.tower = null; }
     for (const pl of this.world.plots) { if (pl.plant) pl.group.remove(pl.plant); pl.plant = null; pl.seed = null; }
     this.fx.clear();

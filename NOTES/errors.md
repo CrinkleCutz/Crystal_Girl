@@ -81,3 +81,15 @@ Track errors encountered during development, their root causes, and fixes applie
 
 **Fix Applied**:
 - `flex-wrap:nowrap`; under 420 px hide the "Wave" label (`.wlabel`) and tighten gaps.
+
+### [ERR-004] Restart mid-wave left in-flight projectiles in the scene
+**Date**: 2026-12-03
+**Component**: js/game.js (reset)
+**Severity**: Low
+**Status**: Fixed
+
+**Symptoms**:
+- Found by code review during an edge-case pass: `reset()` emptied `this.shots` without removing their meshes.
+
+**Fix Applied**:
+- `reset()` removes each shot mesh first. Verified: after restart during wave 1, scene child count returns to the 7 base objects (3 lights, world, Petra, 2 rings).
