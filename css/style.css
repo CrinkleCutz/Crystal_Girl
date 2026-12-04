@@ -117,3 +117,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 
 .slot.shiny .crys{background:linear-gradient(160deg,#fff,#ff9ec7,#ffd36b,#7fead8,#b38cff);animation:hue 2s linear infinite}
 @keyframes hue{to{filter:hue-rotate(360deg)}}
+
+/* ---------- Update available (DEC-009) ---------- */
+.update-btn{display:none;margin-top:18px;border:2px solid rgba(255,211,107,.7);border-radius:999px;padding:9px 18px;cursor:pointer;
+  background:rgba(20,35,42,.85);color:var(--gold);font:900 15px "Nunito",sans-serif;box-shadow:0 0 18px rgba(255,211,107,.35);
+  animation:glowPulse 2s ease-in-out infinite}
+.update-btn small{font-weight:800;opacity:.75;color:var(--cream)}
+.update-btn:disabled{opacity:.6;animation:none}
+body.has-update .update-btn{display:inline-block}
+#title .update-btn{position:absolute;top:calc(14px + var(--safe-t));margin:0}
+#pauseBtn{position:relative}
+body.has-update #pauseBtn::after{content:"";position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;
+  background:var(--gold);box-shadow:0 0 8px var(--gold)}
+@keyframes glowPulse{50%{box-shadow:0 0 28px rgba(255,211,107,.7)}}

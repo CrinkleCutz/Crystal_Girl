@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadManifest } from './textures.js';
 import { Game } from './game.js';
 import { initAudio, setMuted, isMuted, startMusic, stopMusic, sfx } from './audio.js';
+import { watchForUpdates, applyUpdate } from './update.js';
 
 const canvas = document.getElementById('c');
 const $ = (id) => document.getElementById(id);
@@ -202,3 +203,15 @@ loop();
 
 $('loading').classList.remove('show');
 $('title').classList.add('show');
+
+// ---------- New version on the server? Offer it, never force it (DEC-009) ----------
+watchForUpdates(() => {
+  document.body.classList.add('has-update');
+  if (mode === 'play' && !game.over) game.ui.toast('✨ New version ready: tap ❚❚ to update', 4);
+});
+document.querySelectorAll('[data-update]').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('[data-update]').forEach(x => { x.disabled = true; x.textContent = 'Updating…'; });
+    applyUpdate();
+  };
+});

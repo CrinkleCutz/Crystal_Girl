@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Versioned pre-commit hook for Crystal Girl (enable once per clone:
+#   git config core.hooksPath .githooks
+# ). Stamps a new build version when the commit changes anything the game
+# serves, so open copies of the game can offer "update available" (DEC-009).
+# Then chains to the clone's own .git/hooks/pre-commit (e.g. a size guard),
+# because core.hooksPath would otherwise bypass it.
+set -e
+root="$(git rev-parse --show-toplevel)"
+if git diff --cached --name-only | grep -qE '^(index\.html|css/|js/|assets/)' ; then
+  "$root/tools/stamp-version.sh"
+  git add "$root/version.json" "$root/js/version.js"
+fi
+own="$(git rev-parse --git-dir)/hooks/pre-commit"
+if [ -x "$own" ]; then exec "$own" "$@"; fi
+exit 0

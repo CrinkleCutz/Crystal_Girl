@@ -15,6 +15,7 @@ See `NOTES/readme.md` for full workflow instructions. Every commit includes the 
 `python3 -m http.server 8765` in the repo root, open http://127.0.0.1:8765/
 
 ## Rules
+- Run `git config core.hooksPath .githooks` once per clone: the hook stamps the build version that drives the in-game "update available" button (DEC-009). Never hand-edit `version.json` / `js/version.js`.
 - three.js is pinned (`three@0.170.0`) via the import map in `index.html`. Bump deliberately.
 - Mobile first: every interaction must work by tap; test portrait phone + desktop.
 - `refs/` is local-only mood art — never commit it (see DEC-003).

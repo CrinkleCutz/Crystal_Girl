@@ -33,5 +33,8 @@ node tools/gen_textures.mjs --all    # one billed image per texture (6 total)
 ```
 Results land in `assets/textures/` and are listed in `manifest.json`; the game picks them up on reload.
 
+## Contributing
+Run `git config core.hooksPath .githooks` once after cloning. The pre-commit hook stamps a build version, so anyone with the game open sees a "New version — tap to update" button after a push.
+
 ## Project notes
 Design decisions, errors and fixes are logged in [`NOTES/`](NOTES/readme.md).

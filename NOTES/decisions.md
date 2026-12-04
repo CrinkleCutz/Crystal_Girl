@@ -150,3 +150,28 @@ Track architectural and implementation decisions with context and rationale.
 
 **Verified**:
 - Override path: a temporary `grass.jpg` + manifest entry replaced the grass in the rendered scene; reverted afterwards.
+
+### [DEC-009] "Update available" button instead of forced reloads
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Pushing never disturbs a running game: every file loads at startup and nothing is fetched mid-game (checked: the only fetches are the texture manifest and textures, both at load).
+- But GitHub Pages sends `Cache-Control: max-age=600`, so a plain reload within ~10 minutes of a push can serve the old build, or a mix of old and new modules.
+
+**Options Considered**:
+1. **Do nothing**: players hard-refresh when something looks off. Free, but a mixed-version reload can black-screen.
+2. **Auto-reload on new version**: always fresh, but kills a run mid-wave.
+3. **Offer it**: detect a newer build and show a button; the player picks the moment.
+
+**Decision**:
+- Option 3. `js/version.js` (baked into the code the player loaded) vs `version.json` (what the server has), both written by `tools/stamp-version.sh` from the versioned pre-commit hook in `.githooks/` whenever a commit touches index.html, css/, js/ or assets/.
+- `js/update.js` polls `version.json?t=<now>` (query string skips the CDN cache) every 90 s and when the tab comes back.
+- Shown on the title, pause and end screens; mid-run only a toast plus a gold dot on the pause button. Never interrupts a wave.
+- "Update" first re-fetches every listed file with `cache: 'reload'` so the reload can't mix stale cached modules, then reloads with `?v=<build>`.
+- Only a *newer* timestamp triggers it, so a stale copy of version.json can't nag.
+
+**Consequences**:
+- Each clone must run `git config core.hooksPath .githooks` once, or commits won't stamp a version (the game still works; it just won't announce the update).
+- The hook chains to `.git/hooks/pre-commit` so the global large-file guard still runs.
+- Commits that only touch NOTES/docs/tools don't announce an update.
