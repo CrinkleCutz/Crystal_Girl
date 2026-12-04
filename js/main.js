@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { loadManifest } from './textures.js';
+import { Game } from './game.js';
+import { initAudio, setMuted, isMuted, startMusic, stopMusic, sfx } from './audio.js';
 
 const canvas = document.getElementById('c');
 const $ = (id) => document.getElementById(id);
@@ -11,146 +14,179 @@ try {
   $('noWebgl').classList.add('show');
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const lowPower = Math.min(innerWidth, innerHeight) < 500;
+renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.75 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-// ---------- Title scene: Petra's secret garden at dusk ----------
+await loadManifest();
+
+// ---------- Scene: Crystal City at golden hour ----------
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2a4a4c');
-scene.fog = new THREE.Fog('#2a4a4c', 18, 48);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256;
+{
+  const g = sky.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2b2d5c'); gr.addColorStop(0.45, '#7b6bb0'); gr.addColorStop(0.75, '#f0a98a'); gr.addColorStop(1, '#ffd9a0');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+}
+const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.Fog('#9a86b8', 50, 130);
 
-scene.add(new THREE.HemisphereLight('#bfe8ff', '#3a2a40', 0.9));
-const sun = new THREE.DirectionalLight('#ffc48a', 2.2);
-sun.position.set(-10, 14, 6);
+scene.add(new THREE.HemisphereLight('#cfe6ff', '#4a3550', 1.1));
+const sun = new THREE.DirectionalLight('#ffc89a', 2.4);
+sun.position.set(-14, 22, 10);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
+sun.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 24, bottom: -24, near: 1, far: 70 });
+sun.shadow.bias = -0.0008;
 scene.add(sun);
+const fill = new THREE.DirectionalLight('#9ab8ff', 0.5);
+fill.position.set(12, 8, -10);
+scene.add(fill);
 
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(30, 48),
-  new THREE.MeshStandardMaterial({ color: '#6f9a4a', roughness: 1 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
+const game = new Game(renderer, scene, camera);
+window.__game = game; // handy for debugging from the console
 
-// Ruined tower
-const stone = new THREE.MeshStandardMaterial({ color: '#d99a74', roughness: 0.95, flatShading: true });
-const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 9, 10), stone);
-tower.position.set(-7, 4.5, -12);
-tower.castShadow = true;
-scene.add(tower);
-const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 3.6, 10),
-  new THREE.MeshStandardMaterial({ color: '#8a7ad6', roughness: 0.8, flatShading: true }));
-roof.position.set(-7, 10.8, -12);
-roof.castShadow = true;
-scene.add(roof);
-
-// Trees
-const leafMat = new THREE.MeshStandardMaterial({ color: '#3d6b45', roughness: 1, flatShading: true });
-const trunkMat = new THREE.MeshStandardMaterial({ color: '#8a4b33', roughness: 1 });
-for (let i = 0; i < 16; i++) {
-  const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
-  const r = 13 + Math.random() * 6;
-  const t = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3, 6), trunkMat);
-  trunk.position.y = 1.5;
-  const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + Math.random(), 0), leafMat);
-  crown.position.y = 4;
-  trunk.castShadow = crown.castShadow = true;
-  t.add(trunk, crown);
-  t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-  scene.add(t);
-}
-
-// Crystal cluster centrepiece
-const crystalColors = ['#ff9ec7', '#a99cf0', '#7fead8', '#c7b8ff'];
-const crystals = [];
-function makeCrystal(color, h) {
-  const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.55,
-    roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92, flatShading: true });
-  const body = new THREE.CylinderGeometry(0.42, 0.42, h, 6, 1);
-  body.translate(0, h / 2, 0);
-  const tip = new THREE.ConeGeometry(0.42, 0.8, 6, 1);
-  tip.translate(0, h + 0.4, 0);
-  const grp = new THREE.Group();
-  grp.add(new THREE.Mesh(body, mat), new THREE.Mesh(tip, mat));
-  grp.traverse(m => { if (m.isMesh) m.castShadow = true; });
-  return grp;
-}
-for (let i = 0; i < 11; i++) {
-  const h = i === 0 ? 3.2 : 0.8 + Math.random() * 1.8;
-  const c = makeCrystal(crystalColors[i % crystalColors.length], h);
-  const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 0.7 + Math.random() * 1.6;
-  c.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-  c.rotation.set((Math.random() - 0.5) * (i ? 0.7 : 0.1), Math.random() * 3, (Math.random() - 0.5) * (i ? 0.7 : 0.1));
-  c.scale.setScalar(i ? 0.8 : 1.1);
-  c.userData.phase = Math.random() * 6.28;
-  scene.add(c);
-  crystals.push(c);
-}
-const glow = new THREE.PointLight('#d7b8ff', 18, 12, 2);
-glow.position.set(0, 2.5, 0);
-scene.add(glow);
-
-// Fireflies
-const ffCount = 70;
-const ffGeo = new THREE.BufferGeometry();
-const ffPos = new Float32Array(ffCount * 3);
-const ffSeed = [];
-for (let i = 0; i < ffCount; i++) {
-  ffSeed.push([Math.random() * 20 - 10, 0.5 + Math.random() * 4, Math.random() * 20 - 10, Math.random() * 6.28]);
-}
-ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-const dot = document.createElement('canvas'); dot.width = dot.height = 64;
-{ const g = dot.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, '#fff'); r.addColorStop(0.3, '#ffe9a6'); r.addColorStop(1, 'rgba(255,233,166,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
-const ffMat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: '#ffe9a6', size: 0.35, transparent: true, opacity: 0.9,
-  blending: THREE.AdditiveBlending, depthWrite: false });
-scene.add(new THREE.Points(ffGeo, ffMat));
-
-function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w < h ? 62 : 45; // portrait phones need a wider view
+// ---------- Camera fitting ----------
+const PLAY = { minX: -12, maxX: 12, minZ: -18.5, maxZ: 19.5 };
+const center = new THREE.Vector3(0, 0, (PLAY.minZ + PLAY.maxZ) / 2);
+const camDir = new THREE.Vector3();
+let camDist = 40;
+function fitCamera() {
+  const portrait = innerWidth < innerHeight;
+  camera.fov = portrait ? 50 : 40;
+  camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  const elev = THREE.MathUtils.degToRad(portrait ? 62 : 55);
+  const yaw = portrait ? 0 : -Math.PI / 2; // landscape: city on the left, garden on the right
+  camDir.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev));
+  const topM = 64 / innerHeight * 2, botM = 86 / innerHeight * 2;
+  const corners = [];
+  for (const x of [PLAY.minX, PLAY.maxX]) for (const z of [PLAY.minZ, PLAY.maxZ]) for (const y of [0, 2]) corners.push(new THREE.Vector3(x, y, z));
+  let lo = 10, hi = 140;
+  for (let i = 0; i < 30; i++) {
+    const d = (lo + hi) / 2;
+    placeCam(d);
+    camera.updateMatrixWorld();
+    const ok = corners.every(c => {
+      const p = c.clone().project(camera);
+      return Math.abs(p.x) <= 1.0 && p.y <= 1 - topM && p.y >= -1 + botM;
+    });
+    if (ok) hi = d; else lo = d;
+  }
+  camDist = hi;
+  placeCam(camDist);
 }
-window.addEventListener('resize', resize);
+function placeCam(d) {
+  camera.position.copy(center).addScaledVector(camDir, d);
+  camera.lookAt(center);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  fitCamera();
+}
+addEventListener('resize', resize);
 resize();
 
-const clock = new THREE.Clock();
-function tick() {
-  const t = clock.getElapsedTime();
-  const a = t * 0.08;
-  camera.position.set(Math.sin(a) * 10, 4.6, Math.cos(a) * 10);
-  camera.lookAt(0, 2.2, 0);
-  for (const c of crystals) {
-    const e = 0.45 + Math.sin(t * 2 + c.userData.phase) * 0.2;
-    c.children.forEach(m => (m.material.emissiveIntensity = e));
-  }
-  glow.intensity = 16 + Math.sin(t * 2) * 3;
-  for (let i = 0; i < ffCount; i++) {
-    const [x, y, z, p] = ffSeed[i];
-    ffPos[i * 3] = x + Math.sin(t * 0.5 + p) * 1.2;
-    ffPos[i * 3 + 1] = y + Math.sin(t * 0.9 + p * 2) * 0.5;
-    ffPos[i * 3 + 2] = z + Math.cos(t * 0.4 + p) * 1.2;
-  }
-  ffGeo.attributes.position.needsUpdate = true;
-  renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+// ---------- Modes ----------
+let mode = 'title';
+function show(id, on) { $(id).classList.toggle('show', on); }
+function startGame() {
+  initAudio();
+  sfx.click();
+  mode = 'play';
+  show('title', false); show('end', false); show('pause', false);
+  $('hud').classList.add('show');
+  game.reset();
+  fitCamera();
+  startMusic(false);
 }
-tick();
+function toTitle() {
+  mode = 'title';
+  game.reset();
+  game.over = true;
+  show('pause', false); show('end', false); show('title', true);
+  $('hud').classList.remove('show');
+  stopMusic();
+}
+function setPaused(p) {
+  if (mode !== 'play' || game.over) return;
+  game.paused = p;
+  show('pause', p);
+}
+
+$('playBtn').onclick = startGame;
+$('againBtn').onclick = startGame;
+$('restartBtn').onclick = startGame;
+$('quitBtn').onclick = toTitle;
+$('endQuitBtn').onclick = toTitle;
+$('howBtn').onclick = () => show('how', true);
+$('howClose').onclick = () => show('how', false);
+$('resumeBtn').onclick = () => setPaused(false);
+$('pauseBtn').onclick = () => setPaused(true);
+$('speedBtn').onclick = () => {
+  game.speed = game.speed === 1 ? 2 : 1;
+  $('speedBtn').textContent = game.speed + '×';
+  sfx.click();
+};
+$('muteBtn').onclick = () => {
+  initAudio();
+  setMuted(!isMuted());
+  $('muteBtn').textContent = isMuted() ? '✕' : '♪';
+  $('muteBtn').style.opacity = isMuted() ? 0.6 : 1;
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+addEventListener('keydown', e => {
+  if (mode !== 'play') return;
+  if (e.key === 'Escape' || e.key === 'p') setPaused(!game.paused);
+  if (e.key === ' ') { e.preventDefault(); game.sendWave(); }
+  if (e.key === 'b') game.armBurst();
+  if (e.key >= '1' && e.key <= '4') game.selectSlot(+e.key - 1);
+});
+
+// ---------- Pointer → tap ----------
+let down = null;
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+canvas.addEventListener('pointermove', e => {
+  if (!game.burstArmed) return;
+  const h = game.pick(e.clientX, e.clientY);
+  if (h.ground) { game.hoverX = h.ground.x; game.hoverZ = h.ground.z; }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!down || mode !== 'play') return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  if (moved < 14 && performance.now() - down.t < 700) game.tap(e.clientX, e.clientY);
+  down = null;
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- Loop ----------
+const clock = new THREE.Clock();
+let titleT = 0;
+function loop() {
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  const time = clock.elapsedTime;
+  if (mode === 'title') {
+    titleT += dt;
+    const a = titleT * 0.06;
+    camera.position.set(Math.sin(a) * 30, 17, Math.cos(a) * 30 - 2);
+    camera.lookAt(0, 0, -2);
+  } else {
+    game.update(dt);
+    game.ui.frame(dt);
+  }
+  game.animate(dt, time);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+game.over = true; // idle board behind the title screen
+loop();
 
 $('loading').classList.remove('show');
 $('title').classList.add('show');
-$('playBtn').addEventListener('click', () => {
-  $('playBtn').textContent = 'Coming soon…';
-});

@@ -77,3 +77,35 @@ Track architectural and implementation decisions with context and rationale.
 
 **Decision**:
 - `refs/` is gitignored; the game uses only assets generated in code (or by the texture tool). Provenance of refs is unknown, so we don't redistribute them.
+
+### [DEC-004] Textures: procedural canvas first, generated PNGs override via manifest
+**Date**: 2026-12-03
+**Status**: Accepted
+
+**Context**:
+- User wants gpt-image-2 textures, but no OpenAI API key is configured on this machine yet, and cost/free-tier eligibility is unverified.
+
+**Options Considered**:
+1. **Block on the key** — Cons: no previewable game in the meantime.
+2. **Procedural canvas textures now; `assets/textures/manifest.json` lists any generated PNG that should replace one by name** — Pros: game always works offline/without assets; swapping is zero-code.
+
+**Decision**:
+- Option 2. `js/textures.js` paints every texture in code; if its name is in the manifest it hot-swaps to `assets/textures/<name>.png`. Manifest is `[]` until generation runs.
+
+**Consequences**:
+- No 404s for missing PNGs (we only request what the manifest lists).
+- `tools/gen_textures.mjs` (to write) will fill `assets/textures/` and the manifest when `OPENAI_API_KEY` is set.
+
+### [DEC-005] Core loop & controls
+**Date**: 2026-12-03
+**Status**: Accepted
+
+**Decision**:
+- Tap-only control scheme (works identically for mouse): tap plot → seed sheet; tap sprout → "hum" (+growth); tap ripe crystal → satchel (4 slots); tap satchel slot then a pad → tower. Tap tower → Grow (upgrade, ★1–3) or Uproot & move (back to satchel at its level — towers are living and mobile, which is the "grow" twist on TD).
+- Petra's active power **Crystal Burst** (tap button, tap road): freezes thieves in crystal for 2.8 s, 22 s cooldown.
+- Thieves: Sneak / Dasher / Bruiser (carries 2) / Big Bandit boss (carries 5; sack bursts into 5 sneaks at half HP — the surprise).
+- Shards: thief grabs at vault, runs back; killed carrier drops shard which rolls home; inbound thieves can snatch loose shards. Escaped shards raise "Gang +X%" (HP +7 %/shard, speed +2.45 %/shard) and give the gang red eyes.
+- Camera auto-fits the board to the screen; landscape rotates the board 90° so its long axis runs across the screen.
+- Keyboard extras on desktop: Space = send wave, B = burst, 1–4 = satchel, P/Esc = pause.
+
+**Related**: DEC-002

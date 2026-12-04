@@ -32,6 +32,62 @@
   <div class="foot">Crystal City · Night Shift</div>
 </div>
 
+
+<div id="hud">
+  <div class="topbar">
+    <div class="pill" title="Shards in your vault"><span class="gem g-pink"></span><b id="hShards">20</b></div>
+    <div class="pill" title="Glimmer (spend on seeds)"><span class="spark">✦</span><b id="hGlim">70</b></div>
+    <div class="pill">Wave <b id="hWave">0</b>/<span id="hWaves">12</span></div>
+    <div class="pill embold" id="hEmb" title="Every stolen shard makes the gang tougher">Gang +0%</div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="speedBtn" aria-label="Game speed">1×</button>
+    <button class="icon-btn" id="muteBtn" aria-label="Sound">♪</button>
+    <button class="icon-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+  </div>
+  <div id="banner"></div>
+  <div id="toast"></div>
+  <div class="bottombar">
+    <div id="satchel" aria-label="Satchel"></div>
+    <div class="actions">
+      <button id="burstBtn" class="round-btn" aria-label="Crystal Burst"><span>Burst</span><i id="burstCd"></i></button>
+      <button id="waveBtn" class="wave-btn"><span id="waveLabel">Send wave</span><small id="waveTimer"></small></button>
+    </div>
+  </div>
+  <div id="sheet"></div>
+  <div id="floaters"></div>
+</div>
+
+<div id="pause" class="screen dim">
+  <h2>Paused</h2>
+  <button class="big-btn" id="resumeBtn">Resume</button>
+  <button class="link-btn" id="restartBtn">Restart</button>
+  <button class="link-btn" id="quitBtn">Back to title</button>
+</div>
+
+<div id="end" class="screen dim">
+  <h2 id="endTitle"></h2>
+  <div id="endStars"></div>
+  <p id="endText"></p>
+  <button class="big-btn" id="againBtn">Play again</button>
+  <button class="link-btn" id="endQuitBtn">Back to title</button>
+</div>
+
+<div id="how" class="screen dim">
+  <div class="how-card">
+    <h2>How to play</h2>
+    <ol>
+      <li><b>Plant</b> — tap a garden plot (top right) and pick a crystal seed.</li>
+      <li><b>Grow</b> — seeds grow on their own. Tap a sprout to hum to it; it grows faster.</li>
+      <li><b>Harvest</b> — tap a ripe crystal. It goes in your satchel.</li>
+      <li><b>Guard</b> — tap it in the satchel, then a stone pad by the road.</li>
+      <li><b>Grow it more</b> — tap a placed crystal to make it bigger, or uproot it and move it.</li>
+      <li><b>Burst</b> — tap Burst, then tap the road to freeze thieves in crystal.</li>
+    </ol>
+    <p>The Bandit Raccoons walk in from the city gate, grab shards and run home. Knock a thief out and its shard rolls back to your vault. Every shard that gets away makes the gang tougher.</p>
+    <button class="big-btn" id="howClose">Got it</button>
+  </div>
+</div>
+
 <div id="loading" class="screen show"><div class="spinner"></div></div>
 <div id="noWebgl" class="screen"><p>Crystal Girl needs WebGL. Try a newer browser.</p></div>
 
