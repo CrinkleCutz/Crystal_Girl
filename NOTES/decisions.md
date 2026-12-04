@@ -109,3 +109,26 @@ Track architectural and implementation decisions with context and rationale.
 - Keyboard extras on desktop: Space = send wave, B = burst, 1–4 = satchel, P/Esc = pause.
 
 **Related**: DEC-002
+
+### [DEC-006] Balance target, validated by a headless bot
+**Date**: 2026-12-03
+**Status**: Accepted
+
+**Context**:
+- Needed evidence the 12 waves are winnable but not trivial, without hand-playing 12 minutes per tweak.
+
+**Decision**:
+- A Playwright script (kept outside the repo, in the session scratchpad) drives the real `Game` with three bots. Results after `WAVE_HP_GROWTH` 0.13 → 0.17:
+  - *good* (fills pads, upgrades, uses Burst on fleeing carriers): wins 20/20, but boss waves 10/12 pull 5 shards out of the vault before they're recovered.
+  - *lazy* (6 towers, never upgrades): loses at wave 12.
+  - *none* (1 tower): loses at wave 7.
+- That's the intended curve: upgrading/Burst matters from wave ~9.
+
+### [DEC-007] Delight layer: nightfall, prismatic crystals, banter
+**Date**: 2026-12-03
+**Status**: Accepted
+
+**Decision**:
+- Sky/sun/fog/exposure lerp from golden hour to moonlit night as waves progress; crystals and lamps carry the light late game.
+- 14 % of harvests from wave 2 on are *Prismatic* (rainbow, +50 % damage, persists through uproot).
+- Petra quips when a shard is grabbed; raccoons taunt when one escapes; thieves hop in alarm on the grab; trash-can lid pops when a thief climbs out.

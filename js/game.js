@@ -7,6 +7,9 @@ import { sfx, startMusic } from './audio.js';
 import { UI } from './ui.js';
 
 const _v = new THREE.Vector3();
+const PETRA_QUIPS = ['Hey! Those are mine!', 'Put that DOWN.', 'Not my shards!', 'Seriously?!', 'Drop it, bandit!'];
+const RACCOON_QUIPS = ['Yoink!', 'Mine now!', 'Hehehe!', 'Shiny!!', 'Gotta go fast!', 'For the bins!'];
+const pickOne = (a) => a[(Math.random() * a.length) | 0];
 
 export class Game {
   constructor(renderer, scene, camera) {
@@ -57,6 +60,8 @@ export class Game {
     this.ui.refresh();
     this.ui.toast('Tap a garden plot to plant your first crystal seed.', 6);
   }
+
+  get night() { return Math.max(0, this.waveIdx + (this.waveActive ? 1 : 0.5)) / C.WAVES.length; }
 
   get emboldened() { return 1 + this.lost * C.EMBOLDEN_PER_SHARD; }
   get carried() { return this.thieves.reduce((n, t) => n + t.carrying, 0); }
@@ -115,8 +120,10 @@ export class Game {
     }
     const slot = this.satchel.indexOf(null);
     if (slot < 0) { sfx.deny(); return this.ui.toast('Satchel full! Place a crystal on a stone pad first.'); }
-    this.satchel[slot] = { seed: plot.seed, level: 1 };
-    this.fx.sparkle(plot.x, 1, plot.z, '#ffffff', 16);
+    const shiny = this.waveIdx >= 1 && Math.random() < 0.14;
+    this.satchel[slot] = { seed: plot.seed, level: 1, shiny };
+    this.fx.sparkle(plot.x, 1, plot.z, '#ffffff', shiny ? 40 : 16);
+    if (shiny) { this.ui.banner('Prismatic!', 'A rare rainbow crystal: +50% power'); sfx.upgrade(); }
     plot.group.remove(plot.plant); plot.plant = null; plot.seed = null;
     sfx.ready();
     this.selected = slot;
@@ -157,17 +164,17 @@ export class Game {
     const item = this.satchel[this.selected];
     this.satchel[this.selected] = null;
     this.selected = -1;
-    this.placeTower(i, item.seed, item.level);
+    this.placeTower(i, item.seed, item.level, item.shiny);
     this.ui.refresh();
   }
 
-  placeTower(padIndex, seed, level) {
+  placeTower(padIndex, seed, level, shiny = false) {
     const pad = this.world.pads[padIndex];
     const mesh = M.crystalTower(seed, level);
     mesh.position.set(pad.x, 0.2, pad.z);
     mesh.traverse(o => { o.userData.pick = { kind: 'pad', index: padIndex }; });
     this.world.root.add(mesh);
-    const tower = { seed, level, pad: padIndex, mesh, cd: 0.3, x: pad.x, z: pad.z, pop: 0, aim: 0 };
+    const tower = { seed, level, shiny, pad: padIndex, mesh, cd: 0.3, x: pad.x, z: pad.z, pop: 0, aim: 0 };
     pad.tower = tower;
     this.towers.push(tower);
     sfx.place();
@@ -205,7 +212,7 @@ export class Game {
   uproot(tower) {
     const slot = this.satchel.indexOf(null);
     if (slot < 0) { sfx.deny(); return this.ui.toast('Satchel full!'); }
-    this.satchel[slot] = { seed: tower.seed, level: tower.level };
+    this.satchel[slot] = { seed: tower.seed, level: tower.level, shiny: tower.shiny };
     this.world.root.remove(tower.mesh);
     this.world.pads[tower.pad].tower = null;
     this.towers = this.towers.filter(t => t !== tower);
@@ -435,6 +442,8 @@ export class Game {
             this.updateVault();
             sfx.steal();
             this.ui.floater(t.x, 2, t.z, `-${take}◆`, '#ff9ec7');
+            if (Math.random() < 0.5) setTimeout(() => this.ui.floater(this.petra.position.x, 3.2, this.petra.position.z, pickOne(PETRA_QUIPS), '#c4fff6'), 300);
+            t.alarm = 0.8;
             this.fx.sparkle(C.VAULT_POS[0], 1, C.VAULT_POS[1], '#ff9ec7', 10);
           } else if (!t.carrying) {
             sfx.giggle();
@@ -449,7 +458,7 @@ export class Game {
         if (t.carrying) {
           this.lost += t.carrying;
           sfx.escape();
-          this.ui.floater(t.x, 2, t.z, `${t.carrying} shard${t.carrying > 1 ? 's' : ''} stolen!`, '#ff7a6a');
+          this.ui.floater(t.x, 2, t.z, `${pickOne(RACCOON_QUIPS)} (−${t.carrying}◆)`, '#ff7a6a');
           this.ui.toast(`The gang grows bolder… (+${Math.round((this.emboldened - 1) * 100)}%)`, 2.5);
           this.ui.refresh();
         }
@@ -487,7 +496,7 @@ export class Game {
 
     // Wave end / win / lose
     if (this.vaultCount + this.loose.length + this.carried === 0) return this.end(false);
-    if (this.waveActive && !this.spawnQueue.length && !this.thieves.length) {
+    if (this.waveActive && !this.spawnQueue.length && !this.thieves.length && !this.loose.length) {
       this.waveActive = false;
       const bonus = 12 + (this.waveIdx + 1) * 3;
       this.glimmer += bonus;
@@ -505,13 +514,14 @@ export class Game {
     const def = C.SEEDS[tw.seed];
     const L = tw.level - 1;
     const range = def.range + C.LEVEL_RANGE[L];
-    const dmg = def.dmg * C.LEVEL_MULT[L];
+    const dmg = def.dmg * C.LEVEL_MULT[L] * (tw.shiny ? 1.5 : 1);
     tw.cd -= dt;
     tw.pop = Math.max(0, tw.pop - dt * 2);
     const core = tw.mesh.userData.core;
     core.material.emissiveIntensity = 0.5 + tw.pop + Math.max(0, tw.flash = (tw.flash || 0) - dt * 4);
     tw.mesh.scale.setScalar(1 + Math.sin(tw.pop * Math.PI) * 0.25);
     if (tw.mesh.userData.halo) tw.mesh.userData.halo.rotation.x += dt * 2;
+    if (tw.shiny) { const m = tw.mesh.userData.mat; m.color.setHSL((this.time * 0.25) % 1, 0.8, 0.72); m.emissive.copy(m.color); }
 
     if (tw.seed === 'rose') {
       if (tw.cd > 0) return;
@@ -627,6 +637,7 @@ export class Game {
       m.rotation.y += ((face - m.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
       t.phase += pd * (t.frozen > 0 ? 0 : 12 * (t.slow > 0 ? t.slowF : 1));
       const bob = Math.abs(Math.sin(t.phase)) * 0.12;
+      if (t.alarm > 0) { t.alarm -= pd; if (!t.hop) t.hop = 0.6; }
       t.hop = Math.max(0, (t.hop || 0) - pd);
       const hopY = t.hop > 0 ? Math.sin((t.hop / 0.6) * Math.PI) * 1.2 : 0;
       m.position.set(t.x, bob + hopY, t.z);

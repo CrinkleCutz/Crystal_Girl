@@ -51,3 +51,33 @@ Track errors encountered during development, their root causes, and fixes applie
 - Any optional asset index must ship as an empty file, not be absent.
 
 **Related**: DEC-004
+
+### [ERR-002] Win declared while dropped shards were still rolling home
+**Date**: 2026-12-03
+**Component**: js/game.js (update → wave end)
+**Severity**: Medium
+**Status**: Fixed
+
+**Symptoms**:
+- Balance sim ended a won game with vault 15, lost 0 — five shards unaccounted for.
+
+**Root Cause**:
+- Wave-end check only required no thieves + empty spawn queue; loose shards were mid-roll.
+
+**Fix Applied**:
+- Wave end also requires `this.loose.length === 0`.
+
+**Lesson Learned**:
+- Conservation check (vault + loose + carried + lost == TOTAL) is a cheap invariant to assert in sims.
+
+### [ERR-003] Phone top bar wrapped at two-digit wave numbers
+**Date**: 2026-12-03
+**Component**: css/style.css (.topbar)
+**Severity**: Low
+**Status**: Fixed
+
+**Symptoms**:
+- iPhone 13 portrait at wave 11: pause button dropped to a second row over the board.
+
+**Fix Applied**:
+- `flex-wrap:nowrap`; under 420 px hide the "Wave" label (`.wlabel`) and tighten gaps.

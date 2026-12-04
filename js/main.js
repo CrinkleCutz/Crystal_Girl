@@ -37,7 +37,8 @@ const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColor
 scene.background = skyTex;
 scene.fog = new THREE.Fog('#9a86b8', 50, 130);
 
-scene.add(new THREE.HemisphereLight('#cfe6ff', '#4a3550', 1.1));
+const hemi = new THREE.HemisphereLight('#cfe6ff', '#4a3550', 1.1);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffc89a', 2.4);
 sun.position.set(-14, 22, 10);
 sun.castShadow = true;
@@ -168,6 +169,9 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
+let nightK = 0;
+const DUSK = new THREE.Color('#ffc89a'), MOON = new THREE.Color('#8fa6ff');
+const FOG_DUSK = new THREE.Color('#9a86b8'), FOG_NIGHT = new THREE.Color('#2c2f5a');
 let titleT = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
@@ -181,6 +185,14 @@ function loop() {
     game.update(dt);
     game.ui.frame(dt);
   }
+  // Dusk deepens into night as the waves go on; crystals carry the light.
+  const target = mode === 'title' ? 0.15 : game.night;
+  nightK += (target - nightK) * Math.min(1, dt * 0.6);
+  hemi.intensity = 1.1 - nightK * 0.55;
+  sun.intensity = 2.4 - nightK * 1.5;
+  sun.color.copy(DUSK).lerp(MOON, nightK);
+  scene.fog.color.copy(FOG_DUSK).lerp(FOG_NIGHT, nightK);
+  renderer.toneMappingExposure = 1.05 - nightK * 0.15;
   game.animate(dt, time);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);

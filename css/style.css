@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5}
 #hud.show{display:block}
 #hud button,#hud .slot,#sheet{pointer-events:auto}
-.topbar{position:absolute;top:calc(8px + var(--safe-t));left:8px;right:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.topbar{position:absolute;top:calc(8px + var(--safe-t));left:8px;right:8px;display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
 .pill{background:rgba(20,35,42,.78);border:2px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 11px;
   font-weight:900;font-size:15px;display:flex;align-items:center;gap:6px;backdrop-filter:blur(4px);white-space:nowrap}
 .pill b{font-size:17px}
@@ -43,7 +43,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 .embold{display:none;color:#ffb0a0;border-color:#ff7a6a66}
 .embold.on{display:flex}
 .spacer{flex:1}
-.icon-btn{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(20,35,42,.78);
+.icon-btn{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(20,35,42,.78);
   color:var(--cream);font:900 15px "Nunito",sans-serif;cursor:pointer}
 .bottombar{position:absolute;left:8px;right:8px;bottom:calc(8px + var(--safe-b));display:flex;align-items:flex-end;gap:8px;justify-content:space-between}
 #satchel{display:flex;gap:6px;background:rgba(20,35,42,.78);border:2px solid rgba(255,255,255,.14);padding:6px;border-radius:18px}
@@ -106,9 +106,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 .how-card p{font-size:14px;opacity:.85}
 .how-card .big-btn{display:block;margin:10px auto 0}
 @media (max-width:420px){
-  .pill{padding:4px 8px;font-size:13px}.pill b{font-size:15px}
+  .pill{padding:4px 8px;font-size:13px;gap:4px}.pill b{font-size:15px}
+  .wlabel{display:none}
+  .topbar{gap:4px}
   .icon-btn{width:36px;height:36px}
   .slot{width:46px;height:46px}
   .round-btn{width:58px;height:58px}
   .wave-btn{min-width:86px;height:58px;font-size:14px}
 }
+
+.slot.shiny .crys{background:linear-gradient(160deg,#fff,#ff9ec7,#ffd36b,#7fead8,#b38cff);animation:hue 2s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}

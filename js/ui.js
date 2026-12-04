@@ -37,7 +37,7 @@ export class UI {
     $('hWave').textContent = Math.max(0, g.waveIdx + 1);
     $('hWaves').textContent = C.WAVES.length;
     const emb = Math.round((g.emboldened - 1) * 100);
-    $('hEmb').textContent = `Gang +${emb}%`;
+    $('hEmb').innerHTML = `<span class="wlabel">Gang </span>+${emb}%`;
     $('hEmb').classList.toggle('on', emb > 0);
     this.slots.forEach((s, i) => {
       const it = g.satchel[i];
@@ -46,6 +46,7 @@ export class UI {
         const d = C.SEEDS[it.seed];
         s.style.setProperty('--c', d.color);
         s.style.setProperty('--c2', d.glow);
+        if (it.shiny) s.classList.add('shiny');
         s.innerHTML = `<div class="crys"></div>${it.level > 1 ? `<span class="lv">${'★'.repeat(it.level - 1)}</span>` : ''}`;
       } else s.innerHTML = '';
     });
@@ -129,7 +130,7 @@ export class UI {
     const g = this.g, s = C.SEEDS[tw.seed];
     const max = tw.level >= 3;
     const cost = max ? 0 : C.UPGRADE_COST(tw.seed, tw.level);
-    $('sheet').innerHTML = `<h3>${s.name} ${'★'.repeat(tw.level)}<button aria-label="Close" id="sheetX">✕</button></h3>
+    $('sheet').innerHTML = `<h3>${tw.shiny ? 'Prismatic ' : ''}${s.name} ${'★'.repeat(tw.level)}<button aria-label="Close" id="sheetX">✕</button></h3>
       <p class="tdesc">${s.desc}</p>
       <div class="tower-actions">
         <button class="btn-grow" id="growBtn" ${max || g.glimmer < cost ? 'disabled' : ''}>${max ? 'Fully grown' : `Grow ✦${cost}`}</button>

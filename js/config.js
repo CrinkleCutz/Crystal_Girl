@@ -72,4 +72,4 @@ export const WAVES = [
   { groups: [['dasher', 16, 0.35, 0], ['bruiser', 8, 1.2, 4], ['sneak', 12, 0.5, 8]] },
   { groups: [['boss', 3, 6, 0], ['bruiser', 10, 1.0, 2], ['dasher', 14, 0.4, 6]], hint: 'Final heist. Hold the vault!' },
 ];
-export const WAVE_HP_GROWTH = 0.13;
+export const WAVE_HP_GROWTH = 0.17;
