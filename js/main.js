@@ -6,6 +6,7 @@ import { watchForUpdates, applyUpdate } from './update.js';
 import { Sky } from './sky.js';
 import { LEVELS } from './levels.js';
 import { isUnlocked } from './progress.js';
+import { setupHowTo } from './howto.js';
 
 const canvas = document.getElementById('c');
 const $ = (id) => document.getElementById(id);
@@ -122,8 +123,9 @@ $('endNewMapBtn').onclick = () => startLevel(game.levelIdx, newSeed());
 $('nextBtn').onclick = () => startLevel(Math.min(LEVELS.length - 1, game.levelIdx + 1), newSeed());
 $('quitBtn').onclick = toLevels;
 $('endQuitBtn').onclick = toLevels;
-$('howBtn').onclick = () => show('how', true);
-$('howClose').onclick = () => show('how', false);
+const openHow = setupHowTo(on => { show('how', on); if (on) sfx.click(); });
+$('howBtn').onclick = openHow;
+$('pauseHowBtn').onclick = openHow;
 // Tapping the dimmed area around a pop-up closes it.
 $('how').addEventListener('click', e => { if (e.target === e.currentTarget) show('how', false); });
 $('pause').addEventListener('click', e => { if (e.target === e.currentTarget) setPaused(false); });

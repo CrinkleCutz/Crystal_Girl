@@ -69,6 +69,7 @@
   <h2>Paused</h2>
   <p id="pauseInfo" class="mapinfo"></p>
   <button class="big-btn" id="resumeBtn">Resume</button>
+  <button class="link-btn" id="pauseHowBtn">How to play</button>
   <button class="link-btn" id="restartBtn">Restart this map</button>
   <button class="link-btn" id="newMapBtn">Try a new map</button>
   <button class="link-btn" id="quitBtn">Choose a season</button>
@@ -87,19 +88,7 @@
 </div>
 
 <div id="how" class="screen dim">
-  <div class="how-card">
-    <h2>How to play</h2>
-    <ol>
-      <li><b>Plant</b> — tap a garden plot (top right) and pick a crystal seed.</li>
-      <li><b>Grow</b> — seeds grow on their own. Tap a sprout to hum to it; it grows faster.</li>
-      <li><b>Harvest</b> — tap a ripe crystal. It goes in your satchel.</li>
-      <li><b>Guard</b> — tap it in the satchel, then a stone pad by the road.</li>
-      <li><b>Grow it more</b> — tap a placed crystal to make it bigger, or uproot it and move it.</li>
-      <li><b>Crystal Girl</b> — tap her to use her powers, like the Freeze Bomb. She also flies out to bring back dropped shards.</li>
-    </ol>
-    <p>The Bandit Raccoons walk in from the city gate, grab shards and run home. Knock a thief out and its shard rolls back to your vault. Every shard that gets away makes the gang tougher.</p>
-    <button class="big-btn" id="howClose">Got it</button>
-  </div>
+  <div class="how-card" id="howCard"></div>
 </div>
 
 <div id="loading" class="screen show"><div class="spinner"></div></div>

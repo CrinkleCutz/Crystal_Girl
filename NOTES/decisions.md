@@ -236,3 +236,19 @@ Track architectural and implementation decisions with context and rationale.
 **Consequences**:
 - `C.WAVES`/`C.PATH`/`C.PADS` are no longer the source of truth (kept as the fallback map). Restarting rebuilds the world from the seed (pad moves reset).
 - Strong-bot results mean a perfect player never loses a shard even in winter; difficulty is tuned for real players (weak bot curve), revisit after real playtests.
+
+### [DEC-013] Kid-friendly "How to play" pages with strategy tips
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner: instructions should let a user, especially a kid, understand what to do and how to build strategies.
+
+**Decision**:
+- `js/howto.js`: 8 short pages (story → grow → guard → make it stronger → combos → Crystal Girl's powers → meet the gang → tips to win), one big emoji each, 2–3 short sentences, bold key words, page dots, Back / Next, "Got it!" on the last page.
+- Crystal, combo, power and raccoon lists are generated from `config.js`, so the instructions can't drift from the game.
+- Tips page teaches strategy: fill all plots early, use road bends, Rose before strong crystals, Geodes for crowds, read Next heist, keep defence near the vault, save Freeze Bomb for shard carriers, move pads before wave 1, call waves early for bonus.
+- Reachable from the title and from Pause. Only the page text scrolls, so Next/Back stay on screen on small phones (checked on iPhone SE size: Next visible on all 8 pages).
+
+**Consequences**:
+- New game features need a line in `howto.js` (or come for free if they're in config lists).
