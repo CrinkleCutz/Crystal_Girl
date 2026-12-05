@@ -93,3 +93,23 @@ Track errors encountered during development, their root causes, and fixes applie
 
 **Fix Applied**:
 - `reset()` removes each shot mesh first. Verified: after restart during wave 1, scene child count returns to the 7 base objects (3 lights, world, Petra, 2 rings).
+
+### [ERR-005] Closed menu still caught taps on phones
+**Date**: 2026-12-04
+**Component**: css/style.css (#sheet)
+**Severity**: High
+**Status**: Fixed
+
+**Symptoms**:
+- Headless phone test: after closing a menu, taps in the lower-middle of the screen did nothing (couldn't open a tower, couldn't throw the Freeze Bomb). `elementFromPoint` returned an invisible `.seed` / `.power` button.
+
+**Root Cause**:
+- `#sheet` hides with `opacity:0; pointer-events:none`, but the rule `#hud button { pointer-events:auto }` re-enables every button inside it, so the invisible buttons kept receiving taps (and could even plant a seed by accident).
+
+**Fix Applied**:
+- `#sheet:not(.show), #sheet:not(.show) * { pointer-events:none !important }`.
+
+**Lesson Learned**:
+- `pointer-events:none` on a parent is inherited, not enforced: any descendant rule that sets `auto` punches through. Hide interactive overlays from the descendants down.
+
+**Related**: FIX-003, DEC-010

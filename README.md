@@ -12,11 +12,11 @@ A browser 3D tower-defense game where you **grow** your towers: plant crystal se
 3. Tap a ripe crystal to harvest it into your satchel.
 4. Tap it in the satchel, then tap a stone pad by the road.
 5. Tap a placed crystal to **Grow** it (★★★) or **Uproot & move** it.
-6. **Burst**: tap the button, then the road — thieves freeze in crystal.
+6. **Crystal Girl**: tap her for her powers (Freeze Bomb, Garden Song, Crystal Rush). She flies out to grab shards that thieves drop.
 
 Thieves grab shards from the vault and run back to the city gate. Knock one out and its shard rolls home. Every shard that escapes makes the gang tougher. Survive 12 waves.
 
-Desktop keys: `Space` send wave · `B` burst · `1–4` satchel · `P`/`Esc` pause.
+Desktop keys: `Space` send wave · `B` freeze bomb · `1–4` satchel · `P`/`Esc` pause.
 
 ## Run locally
 ```

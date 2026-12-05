@@ -13,7 +13,6 @@ export class UI {
     this.sheetKind = null;
     this.buildSatchel();
     $('waveBtn').onclick = () => { sfx.click(); game.sendWave(); };
-    $('burstBtn').onclick = () => game.armBurst();
     $('sheet').addEventListener('pointerdown', e => e.stopPropagation());
   }
 
@@ -50,8 +49,6 @@ export class UI {
         s.innerHTML = `<div class="crys"></div>${it.level > 1 ? `<span class="lv">${'★'.repeat(it.level - 1)}</span>` : ''}`;
       } else s.innerHTML = '';
     });
-    $('burstBtn').classList.toggle('armed', g.burstArmed);
-    if (this.sheetKind === 'seeds') this.renderSeeds();
     this.tick();
   }
 
@@ -66,9 +63,42 @@ export class UI {
       $('waveLabel').textContent = 'Send wave';
       $('waveTimer').textContent = (g.firstPlaced || g.waveIdx >= 0) ? `${Math.ceil(Math.max(0, g.countdown))}s` : 'when ready';
     }
-    $('burstCd').style.transform = `scaleY(${g.burstCd / C.BURST_COOLDOWN})`;
-    $('burstBtn').disabled = g.burstCd > 0;
     $('hGlim').textContent = g.glimmer;
+    // Open menus follow the game live: re-render whenever what they show has changed.
+    if (this.sheetKind) {
+      const key = this.sheetKey();
+      if (key !== this.lastKey) this.renderSheet();
+    }
+  }
+
+  // A short string capturing everything the open menu displays.
+  sheetKey() {
+    const g = this.g;
+    if (this.sheetKind === 'seeds') {
+      return Object.entries(C.SEEDS).map(([k, s]) => `${g.glimmer >= s.cost ? 1 : 0}${s.unlock && g.waveIdx + 1 < s.unlock ? 'L' : ''}`).join('') + (g.world.plots[this.plotIndex].seed ? 'X' : '');
+    }
+    if (this.sheetKind === 'tower') {
+      const tw = this.tower;
+      return `${tw.level}|${tw.level < 3 && g.glimmer >= C.UPGRADE_COST(tw.seed, tw.level)}|${g.satchel.includes(null)}|${g.towers.includes(tw)}`;
+    }
+    if (this.sheetKind === 'petra') {
+      return Object.keys(C.ABILITIES).map(k => g.abilityLocked(k) ? 'L' : Math.ceil(g.cd[k])).join('|');
+    }
+    return '';
+  }
+
+  renderSheet() {
+    this.lastKey = this.sheetKey();
+    if (this.sheetKind === 'seeds') this.renderSeeds();
+    else if (this.sheetKind === 'tower') this.renderTower();
+    else if (this.sheetKind === 'petra') this.renderPetra();
+  }
+
+  showSheet(kind) {
+    this.sheetKind = kind;
+    this.renderSheet();
+    $('sheet').classList.add('show');
+    sfx.click();
   }
 
   frame(dt) {
@@ -105,13 +135,11 @@ export class UI {
   }
 
   openSeeds(plotIndex) {
-    this.sheetKind = 'seeds';
     this.plotIndex = plotIndex;
-    this.renderSeeds();
-    $('sheet').classList.add('show');
-    sfx.click();
+    this.showSheet('seeds');
   }
   renderSeeds() {
+    if (this.g.world.plots[this.plotIndex].seed) return this.closeSheet();
     const g = this.g;
     const cards = Object.entries(C.SEEDS).map(([k, s]) => {
       const locked = s.unlock && g.waveIdx + 1 < s.unlock;
@@ -126,8 +154,12 @@ export class UI {
   }
 
   openTower(tw) {
-    this.sheetKind = 'tower';
-    const g = this.g, s = C.SEEDS[tw.seed];
+    this.tower = tw;
+    this.showSheet('tower');
+  }
+  renderTower() {
+    const g = this.g, tw = this.tower, s = C.SEEDS[tw.seed];
+    if (!g.towers.includes(tw)) return this.closeSheet();
     const max = tw.level >= 3;
     const cost = max ? 0 : C.UPGRADE_COST(tw.seed, tw.level);
     $('sheet').innerHTML = `<h3>${tw.shiny ? 'Prismatic ' : ''}${s.name} ${'★'.repeat(tw.level)}<button aria-label="Close" id="sheetX">✕</button></h3>
@@ -139,12 +171,24 @@ export class UI {
     $('sheetX').onclick = () => this.closeSheet();
     $('growBtn').onclick = () => g.growTower(tw);
     $('uprootBtn').onclick = () => g.uproot(tw);
-    $('sheet').classList.add('show');
-    sfx.click();
+  }
+
+  openPetra() { this.showSheet('petra'); }
+  renderPetra() {
+    const g = this.g;
+    const cards = Object.entries(C.ABILITIES).map(([k, a]) => {
+      const locked = g.abilityLocked(k), cd = Math.ceil(g.cd[k]);
+      const state = locked ? `Unlocks at wave ${a.unlock}` : cd > 0 ? `Recharging… ${cd}s` : 'Ready!';
+      return `<button class="power ${locked || cd > 0 ? '' : 'ready'}" data-k="${k}" ${locked || cd > 0 ? 'disabled' : ''}>
+        <i>${a.icon}</i><div><b>${a.name}</b><span>${a.desc}</span><span class="state">${state}</span></div></button>`;
+    }).join('');
+    $('sheet').innerHTML = `<h3>Crystal Girl's powers <button aria-label="Close" id="sheetX">✕</button></h3><div class="powers">${cards}</div>`;
+    $('sheetX').onclick = () => this.closeSheet();
+    $('sheet').querySelectorAll('.power').forEach(b => (b.onclick = () => g.useAbility(b.dataset.k)));
   }
 
   closeSheet() {
-    this.sheetKind = null;
+    this.sheetKind = null; this.lastKey = null;
     this.g.focusTower = null;
     $('sheet').classList.remove('show');
   }

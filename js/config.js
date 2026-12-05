@@ -5,9 +5,14 @@ export const START_GLIMMER = 70;
 export const WAVE_GAP = 18;          // seconds between waves (auto start)
 export const EARLY_CALL_BONUS = 2;   // glimmer per second skipped
 export const SATCHEL_SIZE = 4;
-export const BURST_COOLDOWN = 22;
-export const BURST_RADIUS = 3.2;
-export const BURST_FREEZE = 2.8;
+// Crystal Girl's powers: tap Petra to open her menu (DEC-010).
+export const ABILITIES = {
+  freeze: { name: 'Freeze Bomb', icon: '❄', desc: 'Throw a crystal bomb. Thieves near it freeze solid.', cd: 22, radius: 3.2, freeze: 2.8, dmg: 12 },
+  song:   { name: 'Garden Song', icon: '♪', desc: 'Sing to the garden. Every seed grows a lot at once.', cd: 30, grow: 0.6, unlock: 2 },
+  rush:   { name: 'Crystal Rush', icon: '⚡', desc: 'Every crystal tower shoots twice as fast for 6 seconds.', cd: 40, dur: 6, unlock: 4 },
+};
+export const PETRA_FLY_SPEED = 7.5;  // she flies out to collect dropped shards
+export const PETRA_HOME = [2.8, -12.2];
 export const EMBOLDEN_PER_SHARD = 0.07; // +7% thief HP per shard that escaped
 
 // Path from the city's edge to Petra's vault (x, z).
@@ -53,7 +58,9 @@ export const UPGRADE_COST = (seed, lvl) => Math.round(SEEDS[seed].cost * (0.9 + 
 export const THIEVES = {
   sneak:   { name: 'Sneak',        hp: 32,  speed: 2.9, carry: 1, reward: 4,  scale: 1.15 },
   dasher:  { name: 'Dasher',       hp: 22,  speed: 4.6, carry: 1, reward: 5,  scale: 1.0 },
-  bruiser: { name: 'Bruiser',      hp: 130, speed: 1.7, carry: 2, reward: 11, scale: 1.6 },
+  bruiser: { name: 'Bruiser',      hp: 115, speed: 1.7, carry: 2, reward: 8,  scale: 1.6, splits: ['cub', 2] },
+  cub:     { name: 'Bruiser Jr.',  hp: 30,  speed: 2.5, carry: 1, reward: 3,  scale: 0.95, model: 'bruiser' },
+  stack:   { name: 'Trenchcoat Trio', hp: 80, speed: 1.9, carry: 3, reward: 6, scale: 1.2, splits: ['sneak', 3] },
   boss:    { name: 'Big Bandit',   hp: 950, speed: 1.15, carry: 5, reward: 70, scale: 2.6 },
 };
 
@@ -64,9 +71,9 @@ export const WAVES = [
   { groups: [['sneak', 6, 1.0, 0], ['dasher', 4, 0.8, 6]], hint: 'Dashers! Tiny, fast, rude.' },
   { groups: [['bruiser', 3, 3.0, 0], ['sneak', 6, 0.9, 2]], hint: 'Bruisers carry two shards each.' },
   { groups: [['boss', 1, 0, 0], ['sneak', 4, 1.2, 4]], hint: 'The Big Bandit himself. Watch that sack…' },
-  { groups: [['dasher', 10, 0.55, 0], ['sneak', 6, 0.8, 4]] },
+  { groups: [['dasher', 10, 0.55, 0], ['sneak', 6, 0.8, 4], ['stack', 2, 3, 8]], hint: 'Is that… three raccoons in a coat?' },
   { groups: [['bruiser', 6, 1.8, 0], ['dasher', 6, 0.7, 5]] },
-  { groups: [['sneak', 18, 0.45, 0]], hint: 'The whole gang is coming.' },
+  { groups: [['sneak', 14, 0.45, 0], ['stack', 3, 2.5, 4]], hint: 'The whole gang is coming.' },
   { groups: [['bruiser', 8, 1.3, 0], ['dasher', 10, 0.5, 3]] },
   { groups: [['boss', 2, 9, 0], ['bruiser', 4, 2.0, 5]], hint: 'Two Big Bandits. They brought friends.' },
   { groups: [['dasher', 16, 0.35, 0], ['bruiser', 8, 1.2, 4], ['sneak', 12, 0.5, 8]] },

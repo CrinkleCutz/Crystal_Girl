@@ -19,20 +19,28 @@ export class Game {
     this.fx = new FX(scene);
     this.ui = new UI(this);
     this.petra = M.petra();
-    this.petra.position.set(2.8, 0, -12.2);
-    this.petra.rotation.y = Math.PI;
-    this.petra.scale.setScalar(1.35);
+    this.petra.rotation.order = 'YXZ'; // so she can lean into flight
+    this.petra.scale.setScalar(1.6);
     scene.add(this.petra);
-    this.petraTarget = this.petra.position.clone();
+    // shards she is carrying home, held above her head
+    this.petraBag = new THREE.Group(); this.petraBag.position.y = 2.25; this.petra.add(this.petraBag);
+    // pulsing star over her head when a power is ready to use
+    this.petraReady = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: '#ffd36b', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.petraReady.position.y = 2.5; this.petra.add(this.petraReady);
+    // soft aura while she flies, so she's easy to spot over the city
+    this.petraAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: '#7fead8', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.petraAura.position.y = 0.9; this.petraAura.scale.setScalar(2.6); this.petra.add(this.petraAura);
+    this.petraTarget = new THREE.Vector3();
     this.petraCast = 0;
+    this.petraAlt = 0;
     this.rangeRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 48),
       new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
     this.rangeRing.rotation.x = -Math.PI / 2; this.rangeRing.visible = false;
     scene.add(this.rangeRing);
-    this.burstRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48),
+    this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48),
       new THREE.MeshBasicMaterial({ color: '#7fead8', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-    this.burstRing.rotation.x = -Math.PI / 2; this.burstRing.visible = false;
-    scene.add(this.burstRing);
+    this.aimRing.rotation.x = -Math.PI / 2; this.aimRing.visible = false;
+    scene.add(this.aimRing);
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.reset();
@@ -41,6 +49,7 @@ export class Game {
   reset() {
     for (const t of this.thieves ?? []) this.scene.remove(t.mesh);
     for (const s of this.loose ?? []) this.scene.remove(s.mesh);
+    for (const c of [...(this.petraBag?.children ?? [])]) this.petraBag.remove(c);
     for (const s of this.shots ?? []) if (s.mesh) this.scene.remove(s.mesh);
     for (const p of this.world.pads) if (p.tower) { this.world.root.remove(p.tower.mesh); p.tower = null; }
     for (const pl of this.world.plots) { if (pl.plant) pl.group.remove(pl.plant); pl.plant = null; pl.seed = null; }
@@ -52,7 +61,13 @@ export class Game {
     this.selected = -1;
     this.waveIdx = -1; this.spawnQueue = []; this.waveActive = false;
     this.countdown = 40; this.firstPlaced = false;
-    this.burstCd = 0; this.burstArmed = false;
+    this.cd = Object.fromEntries(Object.keys(C.ABILITIES).map(k => [k, 0]));
+    this.aiming = null; this.rushT = 0;
+    this.petra.position.set(C.PETRA_HOME[0], 0, C.PETRA_HOME[1]);
+    this.petra.rotation.set(0, Math.PI, 0);
+    this.petraTarget.copy(this.petra.position);
+    this.petraFetch = null; this.petraFlying = false; this.petraAlt = 0;
+    this.petraHinted = false;
     this.speed = 1; this.time = 0;
     this.over = false; this.paused = false;
     this.tutorial = 0;
@@ -66,6 +81,10 @@ export class Game {
 
   get emboldened() { return 1 + this.lost * C.EMBOLDEN_PER_SHARD; }
   get carried() { return this.thieves.reduce((n, t) => n + t.carrying, 0); }
+  get petraCarry() { return this.petraBag.children.length; }
+  abilityLocked(k) { const a = C.ABILITIES[k]; return !!a.unlock && this.waveIdx + 1 < a.unlock; }
+  abilityReady(k) { return !this.abilityLocked(k) && this.cd[k] <= 0; }
+  get anyAbilityReady() { return Object.keys(C.ABILITIES).some(k => this.abilityReady(k)); }
 
   // ---------------- Input ----------------
   pick(clientX, clientY) {
@@ -77,7 +96,7 @@ export class Game {
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
-      if (o) return { ...o.userData.pick, ground };
+      if (o) return { ...o.userData.pick, ground, near: false };
     }
     // generous fallback: nearest plot/pad/tower to ground point
     if (ground) {
@@ -89,22 +108,42 @@ export class Game {
     return { kind: 'ground', ground };
   }
 
+  // Is a screen point on (or near) Crystal Girl? Screen-space, so she stays easy to tap while flying.
+  petraDist(x, y) {
+    _v.copy(this.petra.position); _v.y += 1.2 * this.petra.scale.y;
+    _v.project(this.camera);
+    return Math.hypot((_v.x + 1) / 2 * innerWidth - x, (1 - _v.y) / 2 * innerHeight - y);
+  }
+  hitsPetra(x, y) { return this.petraDist(x, y) < Math.max(40, innerHeight * 0.045); }
+
   tap(x, y) {
     if (this.over || this.paused) return;
-    const hit = this.pick(x, y);
-    if (this.burstArmed) {
-      if (hit.ground) this.doBurst(hit.ground.x, hit.ground.z);
+    // Aiming a power: tapping Petra cancels, anywhere else throws it there.
+    if (this.aiming) {
+      if (this.hitsPetra(x, y)) { this.aiming = null; this.ui.toast('Cancelled.', 1.2); return; }
+      const hit = this.pick(x, y);
+      if (hit.ground) this.throwFreeze(hit.ground.x, hit.ground.z);
       return;
     }
+    // Any open menu: a tap outside it just closes it.
+    if (this.ui.sheetKind) { this.ui.closeSheet(); return; }
+    // Direct hits on plots/pads win over Petra's generous tap zone; she wins over near-misses.
+    const hit = this.pick(x, y);
+    const pd = this.petraDist(x, y);
+    if (pd < 22 || (hit.near !== false && this.hitsPetra(x, y))) return this.openPetra();
     if (hit.kind === 'plot') return this.tapPlot(hit.index);
     if (hit.kind === 'pad') {
       const pad = this.world.pads[hit.index];
       if (pad.tower) return this.openTower(pad.tower);
       return this.tapPad(hit.index);
     }
-    this.ui.closeSheet();
-    this.focusTower = null;
     if (this.selected >= 0) { this.selected = -1; this.ui.refresh(); }
+  }
+
+  openPetra() {
+    if (this.selected >= 0) { this.selected = -1; this.ui.refresh(); }
+    this.petraHinted = true;
+    this.ui.openPetra();
   }
 
   tapPlot(i) {
@@ -238,38 +277,72 @@ export class Game {
   selectSlot(i) {
     if (!this.satchel[i]) return;
     this.selected = this.selected === i ? -1 : i;
-    this.burstArmed = false;
+    this.aiming = null;
     this.focusTower = null;
     this.ui.closeSheet();
     sfx.click();
     this.ui.refresh();
   }
 
-  armBurst() {
-    if (this.burstCd > 0) { sfx.deny(); return; }
-    this.burstArmed = !this.burstArmed;
+  // ---------------- Crystal Girl's powers ----------------
+  useAbility(k) {
+    if (!this.abilityReady(k)) { sfx.deny(); return; }
+    this.ui.closeSheet();
     this.selected = -1;
-    if (this.burstArmed) this.ui.toast('Tap the road to erupt crystal!', 2.5);
+    if (k === 'freeze') {
+      this.aiming = 'freeze';
+      this.ui.toast('Tap where Crystal Girl should throw the Freeze Bomb!', 3);
+      this.ui.refresh();
+      return;
+    }
+    this.cd[k] = C.ABILITIES[k].cd;
+    this.castPetra();
+    if (k === 'song') {
+      sfx.boost();
+      let n = 0;
+      for (const plot of this.world.plots) {
+        if (!plot.seed || plot.t >= 1) continue;
+        plot.t = Math.min(1, plot.t + C.ABILITIES.song.grow); plot.hum = 0.6; n++;
+        this.fx.sparkle(plot.x, 1, plot.z, C.SEEDS[plot.seed].glow, 14);
+        this.ui.floater(plot.x, 1.8, plot.z, '♪', '#ffd0e6');
+      }
+      this.ui.floater(this.petra.position.x, 3.2, this.petra.position.z, n ? 'La la laaa ♪' : '♪ (nothing planted!)', '#ffd0e6');
+    } else if (k === 'rush') {
+      sfx.upgrade();
+      this.rushT = C.ABILITIES.rush.dur;
+      for (const tw of this.towers) { tw.pop = 1; this.fx.ring(tw.x, tw.z, '#ffd36b', 3, 0.6); }
+      this.ui.banner('Crystal Rush!', 'Towers shoot twice as fast');
+    }
     this.ui.refresh();
   }
 
-  doBurst(x, z) {
-    this.burstArmed = false;
-    this.burstCd = C.BURST_COOLDOWN;
-    sfx.burst();
+  // Petra lobs a bomb from wherever she is; it freezes on landing.
+  throwFreeze(x, z) {
+    this.aiming = null;
+    this.cd.freeze = C.ABILITIES.freeze.cd;
     this.castPetra();
-    this.fx.ring(x, z, '#7fead8', C.BURST_RADIUS * 2.2);
-    this.fx.spikes(x, z, C.BURST_RADIUS);
+    sfx.shoot('geode');
+    const from = this.petra.position.clone(); from.y += 2;
+    const dist = Math.hypot(x - from.x, z - from.z);
+    this.petra.rotation.y = Math.atan2(x - from.x, z - from.z);
+    this.shots.push({ kind: 'bomb', from, to: new THREE.Vector3(x, 0.2, z), t: 0, dur: 0.35 + dist * 0.025, mesh: this.fx.geode('#c4fff6') });
+    this.ui.refresh();
+  }
+
+  freezeAt(x, z) {
+    const a = C.ABILITIES.freeze;
+    sfx.burst();
+    this.fx.ring(x, z, '#7fead8', a.radius * 2.2);
+    this.fx.spikes(x, z, a.radius);
     let n = 0;
     for (const t of this.thieves) {
-      if (Math.hypot(t.x - x, t.z - z) < C.BURST_RADIUS) {
-        t.frozen = C.BURST_FREEZE; n++;
-        this.damage(t, 12);
+      if (Math.hypot(t.x - x, t.z - z) < a.radius) {
+        t.frozen = a.freeze; n++;
+        this.damage(t, a.dmg);
         this.fx.encase(t);
       }
     }
-    if (n >= 4) this.ui.floater(x, 1.5, z, `Crystal combo ×${n}!`, '#7fead8');
-    this.ui.refresh();
+    if (n >= 4) this.ui.floater(x, 1.5, z, `Frozen ×${n}!`, '#7fead8');
   }
 
   walkPetra(x, z) { this.petraTarget.set(x, 0, z); }
@@ -299,7 +372,7 @@ export class Game {
 
   spawn(type, s = 0, dir = 1) {
     const def = C.THIEVES[type];
-    const mesh = M.raccoon(type);
+    const mesh = M.raccoon(def.model || type);
     mesh.scale.setScalar(def.scale);
     const hpScale = (1 + Math.max(0, this.waveIdx) * C.WAVE_HP_GROWTH) * this.emboldened;
     const hpBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#1b1320', depthTest: false }));
@@ -308,9 +381,10 @@ export class Game {
     hpFg.center.set(0, 0.5); hpFg.scale.set(1, 0.12, 1);
     hpBg.renderOrder = 10; hpFg.renderOrder = 11;
     const bar = new THREE.Group(); bar.add(hpBg, hpFg);
-    bar.position.y = 1.55; bar.visible = false;
+    const tall = type === 'stack' ? 0.9 : 0; // the trench coat stands taller
+    bar.position.y = 1.55 + tall; bar.visible = false;
     mesh.add(bar);
-    const carryG = new THREE.Group(); carryG.position.y = 1.7; mesh.add(carryG);
+    const carryG = new THREE.Group(); carryG.position.y = 1.7 + tall; mesh.add(carryG);
     if (this.lost > 0) {
       // emboldened gang members glow red-eyed
       mesh.traverse(o => { if (o.isMesh && o.material.emissive && o.material.color.getHexString() === 'ffffff') o.material = M.mat('#ff6a6a', { emissive: '#ff3030', emissiveIntensity: 1 }); });
@@ -357,6 +431,16 @@ export class Game {
     this.ui.floater(t.x, 1.6, t.z, `+${reward}✦`);
     for (let k = 0; k < t.carrying; k++) this.dropShard(t.s - k * 0.4);
     t.carrying = 0;
+    // Some thieves burst into smaller, more numerous thieves (DEC-010).
+    if (t.def.splits) {
+      const [type, n] = t.def.splits;
+      sfx.bossSack();
+      this.ui.floater(t.x, 2.6, t.z, t.type === 'stack' ? 'The coat falls open!' : 'It split!', '#ffd36b');
+      for (let k = 0; k < n; k++) {
+        const c = this.spawn(type, Math.min(this.path.length - 0.5, Math.max(0, t.s + (k - (n - 1) / 2) * 0.7)), 1);
+        c.hop = 0.45 + k * 0.08;
+      }
+    }
   }
 
   dropShard(s) {
@@ -368,7 +452,7 @@ export class Game {
     const p = this.path.at(s);
     mesh.position.set(p.x, 0.3, p.z);
     this.scene.add(mesh);
-    this.loose.push({ s, mesh, claimed: false, t: 0 });
+    this.loose.push({ s, x: p.x, z: p.z, mesh, claimed: false, t: Math.random() * 3 });
   }
 
   updateVault() {
@@ -469,35 +553,30 @@ export class Game {
     }
     this.thieves = this.thieves.filter(t => !t.dead);
 
-    // Loose shards roll home
+    // Dropped shards wait on the road; Crystal Girl flies out to fetch them.
     for (const sh of this.loose) {
-      if (sh.claimed) continue;
       sh.t += dt;
-      sh.s += dt * 1.6;
-      const p = this.path.at(sh.s);
-      sh.mesh.position.set(p.x, 0.35 + Math.abs(Math.sin(sh.t * 6)) * 0.3, p.z);
-      sh.mesh.rotation.y += dt * 4;
-      if (sh.s >= L) {
-        sh.claimed = true;
-        this.scene.remove(sh.mesh);
-        this.vaultCount++;
-        this.updateVault();
-        sfx.returned();
-        this.ui.refresh();
-      }
+      sh.mesh.position.set(sh.x, 0.35 + Math.abs(Math.sin(sh.t * 4)) * 0.2, sh.z);
+      sh.mesh.rotation.y += dt * 3;
     }
+    this.updatePetra(dt);
     this.loose = this.loose.filter(s => !s.claimed);
 
     // Towers
+    this.rushT = Math.max(0, this.rushT - dt);
     for (const tw of this.towers) this.updateTower(tw, dt);
     this.updateShots(dt);
 
-    // Burst cooldown
-    if (this.burstCd > 0) this.burstCd = Math.max(0, this.burstCd - dt);
+    // Power cooldowns
+    for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
+    if (!this.petraHinted && this.waveIdx >= 0 && this.anyAbilityReady && this.thieves.length > 2) {
+      this.petraHinted = true;
+      this.ui.toast('Tip: tap Crystal Girl to use her powers!', 4);
+    }
 
     // Wave end / win / lose
-    if (this.vaultCount + this.loose.length + this.carried === 0) return this.end(false);
-    if (this.waveActive && !this.spawnQueue.length && !this.thieves.length && !this.loose.length) {
+    if (this.vaultCount + this.loose.length + this.carried + this.petraCarry === 0) return this.end(false);
+    if (this.waveActive && !this.spawnQueue.length && !this.thieves.length && !this.loose.length && !this.petraCarry) {
       this.waveActive = false;
       const bonus = 12 + (this.waveIdx + 1) * 3;
       this.glimmer += bonus;
@@ -511,12 +590,58 @@ export class Game {
     this.ui.tick();
   }
 
+  updatePetra(dt) {
+    const P = this.petra.position;
+    // Pick the nearest dropped shard nobody has claimed yet.
+    if (this.petraFetch?.claimed) this.petraFetch = null;
+    if (!this.petraFetch && this.loose.length) {
+      let bd = Infinity;
+      for (const sh of this.loose) {
+        if (sh.claimed) continue;
+        const d = Math.hypot(sh.x - P.x, sh.z - P.z);
+        if (d < bd) { bd = d; this.petraFetch = sh; }
+      }
+    }
+    let gx, gz;
+    if (this.petraFetch) { gx = this.petraFetch.x; gz = this.petraFetch.z; }
+    else if (this.petraCarry) { gx = C.VAULT_POS[0] + 1.6; gz = C.VAULT_POS[1] + 1.2; }
+    else { gx = this.petraTarget.x; gz = this.petraTarget.z; }
+    this.petraFlying = !!(this.petraFetch || this.petraCarry);
+    const dx = gx - P.x, dz = gz - P.z, d = Math.hypot(dx, dz);
+    this.petraMoving = d > 0.1;
+    if (this.petraMoving) {
+      const step = Math.min(d, dt * (this.petraFlying ? C.PETRA_FLY_SPEED : 4.5));
+      P.x += dx / d * step; P.z += dz / d * step;
+      this.petra.rotation.y = Math.atan2(dx, dz);
+    }
+    if (this.petraFetch && d < 0.6) {
+      const sh = this.petraFetch;
+      sh.claimed = true; this.petraFetch = null;
+      this.scene.remove(sh.mesh);
+      const c = M.crystal(['#ff9ec7', '#b38cff', '#7fead8'][this.petraCarry % 3], 0.35, 0.13, 1.2);
+      c.position.x = (this.petraCarry % 3 - 1) * 0.28; c.position.y = Math.floor(this.petraCarry / 3) * 0.3;
+      this.petraBag.add(c);
+      sfx.ready();
+      this.fx.sparkle(P.x, 1.6, P.z, '#ffffff', 10);
+      if (Math.random() < 0.35) this.ui.floater(P.x, 3.2, P.z, pickOne(['Got it!', 'Mine, thanks!', 'Caught you!']), '#c4fff6');
+    } else if (!this.petraFetch && this.petraCarry && d < 0.3) {
+      this.vaultCount += this.petraCarry;
+      this.ui.floater(P.x, 2.6, P.z, `+${this.petraCarry}◆ home!`, '#ff9ec7');
+      for (const c of [...this.petraBag.children]) this.petraBag.remove(c);
+      this.updateVault();
+      sfx.returned();
+      this.fx.sparkle(C.VAULT_POS[0], 1.2, C.VAULT_POS[1], '#ff9ec7', 18);
+      this.petraTarget.set(C.PETRA_HOME[0], 0, C.PETRA_HOME[1]);
+      this.ui.refresh();
+    }
+  }
+
   updateTower(tw, dt) {
     const def = C.SEEDS[tw.seed];
     const L = tw.level - 1;
     const range = def.range + C.LEVEL_RANGE[L];
     const dmg = def.dmg * C.LEVEL_MULT[L] * (tw.shiny ? 1.5 : 1);
-    tw.cd -= dt;
+    tw.cd -= dt * (this.rushT > 0 ? 2 : 1);
     tw.pop = Math.max(0, tw.pop - dt * 2);
     const core = tw.mesh.userData.core;
     core.material.emissiveIntensity = 0.5 + tw.pop + Math.max(0, tw.flash = (tw.flash || 0) - dt * 4);
@@ -596,6 +721,14 @@ export class Game {
           s.mesh.position.copy(s.pos);
           s.mesh.lookAt(tgt);
         }
+      } else if (s.kind === 'bomb') {
+        s.t += dt;
+        const k = Math.min(1, s.t / s.dur);
+        s.mesh.position.lerpVectors(s.from, s.to, k);
+        s.mesh.position.y += Math.sin(k * Math.PI) * 3.2;
+        s.mesh.rotation.x += dt * 10;
+        if (Math.random() < 0.5) this.fx.sparkle(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, '#c4fff6', 1);
+        if (k >= 1) { s.done = true; this.freezeAt(s.to.x, s.to.z); }
       } else if (s.kind === 'geode') {
         s.t += dt;
         const k = Math.min(1, s.t / s.dur);
@@ -662,16 +795,20 @@ export class Game {
 
     // Petra
     const pt = this.petra, u = pt.userData;
-    const d = this.petraTarget.clone().sub(pt.position); d.y = 0;
-    const moving = d.length() > 0.1;
-    if (moving) {
-      const step = Math.min(d.length(), dt * 4.5);
-      pt.position.add(d.normalize().multiplyScalar(step));
-      pt.rotation.y = Math.atan2(d.x, d.z);
-    }
+    const flying = this.petraFlying && !this.over;
+    const moving = this.petraMoving && !flying && !this.paused && !this.over;
+    this.petraAlt += ((flying ? 1.5 : 0) - this.petraAlt) * Math.min(1, dt * 4);
+    pt.rotation.x += ((flying && this.petraMoving ? 0.55 : 0) - pt.rotation.x) * Math.min(1, dt * 6);
     const ph = time * (moving ? 12 : 2);
-    u.legs[0].rotation.x = moving ? Math.sin(ph) * 0.6 : 0;
-    u.legs[1].rotation.x = moving ? -Math.sin(ph) * 0.6 : 0;
+    u.legs[0].rotation.x = moving ? Math.sin(ph) * 0.6 : flying ? 0.5 : 0;
+    u.legs[1].rotation.x = moving ? -Math.sin(ph) * 0.6 : flying ? 0.7 : 0;
+    if (flying && Math.random() < dt * 20) this.fx.sparkle(pt.position.x, pt.position.y + 0.8, pt.position.z, '#c4fff6', 1);
+    this.petraBag.children.forEach((c, i) => { c.rotation.y = time * 3 + i; });
+    const ready = !this.over && this.waveIdx >= -1 && this.anyAbilityReady && !this.aiming;
+    this.petraReady.visible = ready;
+    this.petraAura.visible = this.petraAlt > 0.3;
+    this.petraAura.material.opacity = Math.min(1, this.petraAlt / 1.5) * (0.6 + Math.sin(time * 8) * 0.2);
+    if (ready) { const k = 0.5 + Math.sin(time * 5) * 0.5; this.petraReady.scale.setScalar(0.6 + k * 0.5); this.petraReady.material.opacity = 0.5 + k * 0.5; }
     this.petraCast = Math.max(0, this.petraCast - dt);
     const up = this.petraCast > 0 ? Math.sin((this.petraCast / 0.8) * Math.PI) : 0;
     u.arms[0].rotation.z = -0.15 - up * 2.6 + (moving ? 0 : Math.sin(time * 2) * 0.05);
@@ -680,7 +817,7 @@ export class Game {
     u.arms[1].rotation.x = moving ? Math.sin(ph) * 0.5 : 0;
     u.orb.position.set(Math.cos(time * 1.5) * 0.55, 1.75 + Math.sin(time * 3) * 0.1 + up * 0.6, Math.sin(time * 1.5) * 0.55);
     u.orb.rotation.y = time * 3;
-    pt.position.y = moving ? Math.abs(Math.sin(ph)) * 0.06 : 0;
+    pt.position.y = this.petraAlt + (flying ? Math.sin(time * 4) * 0.15 : moving ? Math.abs(Math.sin(ph)) * 0.06 : 0);
 
     // Pads glow when placing
     const sel = this.selected >= 0 ? this.satchel[this.selected] : null;
@@ -700,10 +837,10 @@ export class Game {
       this.rangeRing.scale.setScalar(r);
       this.rangeRing.material.color.set(def.color);
     } else this.rangeRing.visible = false;
-    this.burstRing.visible = this.burstArmed;
-    if (this.burstArmed) {
-      this.burstRing.scale.setScalar(C.BURST_RADIUS * (1 + Math.sin(time * 6) * 0.05));
-      this.burstRing.position.set(this.hoverX ?? 0, 0.3, this.hoverZ ?? 0);
+    this.aimRing.visible = this.aiming === 'freeze' && this.hoverX !== undefined;
+    if (this.aimRing.visible) {
+      this.aimRing.scale.setScalar(C.ABILITIES.freeze.radius * (1 + Math.sin(time * 6) * 0.05));
+      this.aimRing.position.set(this.hoverX, 0.3, this.hoverZ);
     }
     // Trash-can lid pops when a thief climbs out
     const lid = this.world.canLid;

@@ -59,3 +59,20 @@ Document solutions that worked, with reusable patterns and code examples.
 
 **Reusable Pattern**:
 - In browser tests, wait on game state (`plot.t >= 1`), not wall-clock seconds.
+
+### [FIX-003] Hidden overlays: disable pointer events on every descendant
+**Date**: 2026-12-04
+**Related Error**: ERR-005
+**Component**: css/style.css
+
+**Problem**:
+- Invisible (opacity 0) bottom sheet intercepted taps through its buttons.
+
+**Solution**:
+- `#sheet:not(.show),#sheet:not(.show) *{pointer-events:none!important}`
+
+**Why It Works**:
+- Applies to the descendants directly, so it beats the inherited-then-overridden `auto` from `#hud button`.
+
+**Reusable Pattern**:
+- When a test tap "does nothing", check `document.elementFromPoint(x, y)` before suspecting game logic.

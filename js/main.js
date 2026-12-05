@@ -130,6 +130,9 @@ $('quitBtn').onclick = toTitle;
 $('endQuitBtn').onclick = toTitle;
 $('howBtn').onclick = () => show('how', true);
 $('howClose').onclick = () => show('how', false);
+// Tapping the dimmed area around a pop-up closes it.
+$('how').addEventListener('click', e => { if (e.target === e.currentTarget) show('how', false); });
+$('pause').addEventListener('click', e => { if (e.target === e.currentTarget) setPaused(false); });
 $('resumeBtn').onclick = () => setPaused(false);
 $('pauseBtn').onclick = () => setPaused(true);
 $('speedBtn').onclick = () => {
@@ -148,15 +151,22 @@ addEventListener('keydown', e => {
   if (mode !== 'play') return;
   if (e.key === 'Escape' || e.key === 'p') setPaused(!game.paused);
   if (e.key === ' ') { e.preventDefault(); game.sendWave(); }
-  if (e.key === 'b') game.armBurst();
+  if (e.key === 'b') game.useAbility('freeze');
   if (e.key >= '1' && e.key <= '4') game.selectSlot(+e.key - 1);
 });
 
 // ---------- Pointer → tap ----------
 let down = null;
-canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+function aimAt(e) {
+  const h = game.pick(e.clientX, e.clientY);
+  if (h.ground) { game.hoverX = h.ground.x; game.hoverZ = h.ground.z; }
+}
+canvas.addEventListener('pointerdown', e => {
+  down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (game.aiming) aimAt(e);
+});
 canvas.addEventListener('pointermove', e => {
-  if (!game.burstArmed) return;
+  if (!game.aiming) return;
   const h = game.pick(e.clientX, e.clientY);
   if (h.ground) { game.hoverX = h.ground.x; game.hoverZ = h.ground.z; }
 });

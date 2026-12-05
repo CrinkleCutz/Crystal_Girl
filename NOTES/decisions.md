@@ -102,7 +102,7 @@ Track architectural and implementation decisions with context and rationale.
 
 **Decision**:
 - Tap-only control scheme (works identically for mouse): tap plot → seed sheet; tap sprout → "hum" (+growth); tap ripe crystal → satchel (4 slots); tap satchel slot then a pad → tower. Tap tower → Grow (upgrade, ★1–3) or Uproot & move (back to satchel at its level — towers are living and mobile, which is the "grow" twist on TD).
-- Petra's active power **Crystal Burst** (tap button, tap road): freezes thieves in crystal for 2.8 s, 22 s cooldown.
+- Petra's active power **Crystal Burst** (tap button, tap road): freezes thieves in crystal for 2.8 s, 22 s cooldown. *(Superseded by DEC-010: now the Freeze Bomb in Petra's powers menu.)*
 - Thieves: Sneak / Dasher / Bruiser (carries 2) / Big Bandit boss (carries 5; sack bursts into 5 sneaks at half HP — the surprise).
 - Shards: thief grabs at vault, runs back; killed carrier drops shard which rolls home; inbound thieves can snatch loose shards. Escaped shards raise "Gang +X%" (HP +7 %/shard, speed +2.45 %/shard) and give the gang red eyes.
 - Camera auto-fits the board to the screen; landscape rotates the board 90° so its long axis runs across the screen.
@@ -175,3 +175,23 @@ Track architectural and implementation decisions with context and rationale.
 - Each clone must run `git config core.hooksPath .githooks` once, or commits won't stamp a version (the game still works; it just won't announce the update).
 - The hook chains to `.git/hooks/pre-commit` so the global large-file guard still runs.
 - Commits that only touch NOTES/docs/tools don't announce an update.
+
+### [DEC-010] Crystal Girl becomes the active hero; splitting thieves; live menus
+**Date**: 2026-12-04
+**Status**: Accepted
+**Supersedes**: the Burst button part of DEC-005
+
+**Context**:
+- Playtest notes from the owner: Petra just idles in the garden; the Burst button wasn't discoverable ("good idea, poorly implemented"); open menus went stale (Grow stayed greyed out after earning enough); tapping outside a menu didn't close it; wanted thieves that burst into smaller ones.
+
+**Decision**:
+- **Tap Petra** to open *Crystal Girl's powers*: Freeze Bomb (from start, she throws it from wherever she is), Garden Song (wave 2: every seed +60% grown), Crystal Rush (wave 4: towers fire 2× for 6 s). A pulsing gold star over her head means a power is ready; a one-time tip appears in wave 1. Burst button removed; `B` still throws the Freeze Bomb.
+- Tap target for Petra is screen-space (~40 px), so she's tappable mid-flight; a direct hit on a plot/pad wins over her wide zone.
+- **Shard fetching**: dropped shards no longer roll home. They wait on the road; Petra flies (7.5 u/s, aura + sparkle trail) to the nearest one, carries them above her head and flies them to the vault. Thieves can still snatch a waiting shard first, so her trip is a race.
+- **Splitting thieves** (`splits: [type, n]` in config): Bruiser → 2 Bruiser Jr.; new **Trenchcoat Trio** (three raccoons in a coat) → 3 Sneaks. Children walk toward the vault.
+- **Live menus**: each sheet has a state key (affordability, locks, cooldown seconds); `ui.tick()` re-renders when it changes.
+- **Tap outside closes**: an open sheet swallows the next canvas tap and closes; tapping the dim area around Pause/How to play closes those.
+
+**Consequences**:
+- Lose check and wave-end check now include shards Petra is carrying.
+- Good-bot sim got easier (20/20 kept in 4 runs; lazy still loses at 11–12, single-tower at 7). Level-based retuning comes with the level system.

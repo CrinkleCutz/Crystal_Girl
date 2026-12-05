@@ -187,6 +187,35 @@ export function raccoon(type) {
     g.userData.sack = sack;
     const cape = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 10, 1, true), mat('#7a2f5c', { side: THREE.DoubleSide }));
     cape.position.set(0, 0.55, -0.05); body.add(cape);
+  } else if (type === 'stack') {
+    // Three raccoons in a trench coat. Fooling no one.
+    torso.visible = belly.visible = false;
+    const coatM = mat('#b08a5a');
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.55, 1.5, 10), coatM);
+    coat.position.y = 0.9; body.add(coat);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 6, 12), coatM);
+    collar.rotation.x = Math.PI / 2; collar.position.y = 1.62; body.add(collar);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.49, 0.1, 10), mat('#4a3424'));
+    belt.position.y = 0.72; body.add(belt);
+    for (const y of [1.25, 1.0]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), mat('#2c2a33'));
+      btn.position.set(0, y, 0.43); body.add(btn);
+    }
+    head.position.y = 1.95;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 14), mat('#3a3040'));
+    brim.position.y = 0.22; head.add(brim);
+    const crownH = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.26, 12), mat('#3a3040'));
+    crownH.position.y = 0.36; head.add(crownH);
+    // a second raccoon peeking out between the buttons
+    const peek = new THREE.Group(); peek.position.set(0.12, 1.1, 0.36);
+    const pf = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), fur); peek.add(pf);
+    const pm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.08), dark); pm.position.set(0, 0.03, 0.15); peek.add(pm);
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 5), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.4 }));
+      e.position.set(sx * 0.08, 0.04, 0.19); peek.add(e);
+    }
+    body.add(peek);
+    tail.position.y = 0.2;
   } else {
     const bag = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), mat('#5d4a8c'));
     bag.position.set(0.32, 0.52, 0.05); bag.rotation.z = 0.2; body.add(bag);
