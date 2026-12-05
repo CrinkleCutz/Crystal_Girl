@@ -51,17 +51,36 @@ export const SEEDS = {
     range: 4.8, rate: 0.9, dmg: 15, chain: 3, unlock: 4,
   },
 };
+// Crystal combos (DEC-011): two towers within COMBO_RANGE of each other link up.
+export const COMBO_RANGE = 6.2;
+export const COMBOS = {
+  sticky:   { a: 'rose',     b: 'geode',    name: 'Sticky Shards', color: '#ffb0d8', desc: 'Geode blasts also slow thieves down.' },
+  sunlit:   { a: 'amethyst', b: 'citrine',  name: 'Sunlit Darts',  color: '#ffe08a', desc: 'Darts hit 35% harder and beams jump to one more thief.' },
+  twin:     { a: 'amethyst', b: 'amethyst', name: 'Twin Spires',   color: '#c9a8ff', desc: 'Both shoot 25% faster.' },
+  warm:     { a: 'rose',     b: 'citrine',  name: 'Warm Glow',     color: '#ffc0a0', desc: 'The pink aura hurts 2.5× more and reaches further.' },
+  flare:    { a: 'geode',    b: 'citrine',  name: 'Geode Flare',   color: '#bff5c0', desc: 'Geode blasts are 40% bigger.' },
+  thorny:   { a: 'rose',     b: 'amethyst', name: 'Thorny Bloom',  color: '#f0a0e0', desc: 'Darts hit slowed thieves 40% harder.' },
+  rockslide:{ a: 'geode',    b: 'geode',    name: 'Rockslide',     color: '#8ff0e0', desc: 'Both throw 25% faster.' },
+};
+export const comboFor = (s1, s2) => Object.keys(COMBOS).find(k => { const c = COMBOS[k]; return (c.a === s1 && c.b === s2) || (c.a === s2 && c.b === s1); });
+
 export const LEVEL_MULT = [1, 1.65, 2.5];
 export const LEVEL_RANGE = [0, 0.5, 1.0];
 export const UPGRADE_COST = (seed, lvl) => Math.round(SEEDS[seed].cost * (0.9 + lvl * 0.5));
 
 export const THIEVES = {
-  sneak:   { name: 'Sneak',        hp: 32,  speed: 2.9, carry: 1, reward: 4,  scale: 1.15 },
-  dasher:  { name: 'Dasher',       hp: 22,  speed: 4.6, carry: 1, reward: 5,  scale: 1.0 },
-  bruiser: { name: 'Bruiser',      hp: 115, speed: 1.7, carry: 2, reward: 8,  scale: 1.6, splits: ['cub', 2] },
-  cub:     { name: 'Bruiser Jr.',  hp: 30,  speed: 2.5, carry: 1, reward: 3,  scale: 0.95, model: 'bruiser' },
-  stack:   { name: 'Trenchcoat Trio', hp: 80, speed: 1.9, carry: 3, reward: 6, scale: 1.2, splits: ['sneak', 3] },
-  boss:    { name: 'Big Bandit',   hp: 950, speed: 1.15, carry: 5, reward: 70, scale: 2.6 },
+  sneak:   { name: 'Sneak',        hp: 32,  speed: 2.9, carry: 1, reward: 4,  scale: 1.15, color: '#b8b4c8', traits: [],
+             blurb: 'Sneaks in, grabs a shard, runs home.' },
+  dasher:  { name: 'Dasher',       hp: 22,  speed: 4.6, carry: 1, reward: 5,  scale: 1.0, color: '#ffcf4a', traits: ['⚡ fast'],
+             blurb: 'Tiny, quick and rude. Slow it down!' },
+  bruiser: { name: 'Bruiser',      hp: 115, speed: 1.7, carry: 2, reward: 8,  scale: 1.6, splits: ['cub', 2], color: '#e0607a', traits: ['💪 tough', '🎒 carries 2', '💥 splits'],
+             blurb: 'Big and tough. Knock it out and two Bruiser Jr. pop out.' },
+  cub:     { name: 'Bruiser Jr.',  hp: 30,  speed: 2.5, carry: 1, reward: 3,  scale: 0.95, model: 'bruiser', color: '#f0a0b0', traits: [],
+             blurb: 'Small, cheeky, wants your shards.' },
+  stack:   { name: 'Trenchcoat Trio', hp: 80, speed: 1.9, carry: 3, reward: 6, scale: 1.2, splits: ['sneak', 3], color: '#c9a070', traits: ['🎒 carries 3', '💥 splits'],
+             blurb: 'Three raccoons in a coat. Knock it out and they scatter.' },
+  boss:    { name: 'Big Bandit',   hp: 950, speed: 1.15, carry: 5, reward: 70, scale: 2.6, color: '#ffd36b', traits: ['👑 boss', '🎒 carries 5', '💥 sack bursts'],
+             blurb: 'The boss. At half health his sack bursts open: more sneaks!' },
 };
 
 // Each wave: list of [type, count, spacingSeconds, startDelay]

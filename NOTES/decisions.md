@@ -195,3 +195,18 @@ Track architectural and implementation decisions with context and rationale.
 **Consequences**:
 - Lose check and wave-end check now include shards Petra is carrying.
 - Good-bot sim got easier (20/20 kept in 4 runs; lazy still loses at 11–12, single-tower at 7). Level-based retuning comes with the level system.
+
+### [DEC-011] Crystal combos and heist intel
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner picked two ideas (from genre knowledge; the Reddit thread could not be fetched): tower synergies and a pre-wave lineup.
+
+**Decision**:
+- **Combos**: two placed crystals within `COMBO_RANGE` (6.2) whose seed pair is in `COMBOS` link up (glowing line, "Combo!" floater, one-time explanatory toast). 7 combos: Sticky Shards (rose+geode: geode blasts slow), Sunlit Darts (amethyst+citrine: +35% dart dmg, +1 beam jump), Twin Spires (2 amethyst: +25% rate), Warm Glow (rose+citrine: aura ×2.5 dmg, +0.6 range), Geode Flare (geode+citrine: splash ×1.4), Thorny Bloom (rose+amethyst: darts +40% vs slowed), Rockslide (2 geode: +25% rate). One instance per combo per tower (no stacking).
+- Discoverability: while a satchel crystal is selected, pads where it would form a combo pulse gold and larger; the tower menu lists active combos and "combo idea" partners.
+- **Heist intel**: between waves a "Next heist" strip above the satchel shows raccoon chips (count, trait icons, NEW tag for types not seen this run). Tap it for mugshot cards (name, what it does, traits).
+
+**Consequences**:
+- Pad layouts need pairs within 6.2 of each other or combos are impossible: a rule for the level generator.

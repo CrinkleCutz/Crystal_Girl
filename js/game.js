@@ -52,6 +52,9 @@ export class Game {
     for (const c of [...(this.petraBag?.children ?? [])]) this.petraBag.remove(c);
     for (const s of this.shots ?? []) if (s.mesh) this.scene.remove(s.mesh);
     for (const p of this.world.pads) if (p.tower) { this.world.root.remove(p.tower.mesh); p.tower = null; }
+    for (const l of this.comboLinks ?? []) this.scene.remove(l.mesh);
+    this.comboLinks = [];
+    this.seenTypes = new Set();
     for (const pl of this.world.plots) { if (pl.plant) pl.group.remove(pl.plant); pl.plant = null; pl.seed = null; }
     this.fx.clear();
     this.thieves = []; this.loose = []; this.towers = []; this.shots = [];
@@ -218,6 +221,7 @@ export class Game {
     pad.tower = tower;
     this.towers.push(tower);
     sfx.place();
+    this.recomputeCombos(tower);
     this.fx.ring(pad.x, pad.z, C.SEEDS[seed].color, 2.2);
     this.fx.sparkle(pad.x, 1, pad.z, C.SEEDS[seed].glow, 18);
     this.castPetra();
@@ -226,6 +230,55 @@ export class Game {
       this.countdown = Math.min(this.countdown, 14);
       this.ui.toast('Nice! Plant more, or tap "Send wave" when ready.', 5);
       this.tutorial = 4;
+    }
+  }
+
+  // ---------------- Crystal combos ----------------
+  // Which combos would a crystal of `seed` make at (x, z)? (used for placement hints)
+  combosAt(seed, x, z, except) {
+    const out = new Set();
+    for (const o of this.towers) {
+      if (o === except || Math.hypot(o.x - x, o.z - z) > C.COMBO_RANGE) continue;
+      const k = C.comboFor(seed, o.seed);
+      if (k) out.add(k);
+    }
+    return out;
+  }
+
+  recomputeCombos(placed) {
+    const before = placed ? new Set() : null;
+    for (const tw of this.towers) tw.combos = new Set();
+    for (const l of this.comboLinks) this.scene.remove(l.mesh);
+    this.comboLinks = [];
+    for (let i = 0; i < this.towers.length; i++) {
+      for (let j = i + 1; j < this.towers.length; j++) {
+        const a = this.towers[i], b = this.towers[j];
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if (d > C.COMBO_RANGE) continue;
+        const k = C.comboFor(a.seed, b.seed);
+        if (!k) continue;
+        a.combos.add(k); b.combos.add(k);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, d),
+          new THREE.MeshBasicMaterial({ color: C.COMBOS[k].color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+        mesh.position.set((a.x + b.x) / 2, 0.32, (a.z + b.z) / 2);
+        mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+        this.scene.add(mesh);
+        this.comboLinks.push({ mesh, a, b, k, isNew: placed && (a === placed || b === placed) });
+      }
+    }
+    // Celebrate links the new crystal just made.
+    if (placed) {
+      const fresh = [...new Set(this.comboLinks.filter(l => l.isNew).map(l => l.k))];
+      fresh.forEach((k, i) => setTimeout(() => {
+        const c = C.COMBOS[k];
+        this.ui.floater(placed.x, 3 + i * 0.6, placed.z, `Combo! ${c.name}`, c.color);
+        sfx.upgrade();
+      }, 250 + i * 450));
+      if (fresh.length && !this.comboHinted) {
+        this.comboHinted = true;
+        this.ui.toast(`Crystal combo: ${C.COMBOS[fresh[0]].name}! ${C.COMBOS[fresh[0]].desc}`, 5);
+      }
+      for (const l of this.comboLinks) if (l.isNew) { l.flash = 1; this.fx.ring(l.a.x, l.a.z, C.COMBOS[l.k].color, 3); }
     }
   }
 
@@ -256,6 +309,7 @@ export class Game {
     this.world.root.remove(tower.mesh);
     this.world.pads[tower.pad].tower = null;
     this.towers = this.towers.filter(t => t !== tower);
+    this.recomputeCombos();
     this.fx.sparkle(tower.x, 1, tower.z, '#ffffff', 14);
     sfx.plant();
     this.focusTower = null;
@@ -359,6 +413,7 @@ export class Game {
     this.waveActive = true;
     const w = C.WAVES[this.waveIdx];
     this.spawnQueue = [];
+    for (const [type] of w.groups) this.seenTypes.add(type);
     for (const [type, count, gap, delay] of w.groups) {
       for (let k = 0; k < count; k++) this.spawnQueue.push({ type, at: this.time + delay + k * gap });
     }
@@ -639,8 +694,13 @@ export class Game {
   updateTower(tw, dt) {
     const def = C.SEEDS[tw.seed];
     const L = tw.level - 1;
-    const range = def.range + C.LEVEL_RANGE[L];
-    const dmg = def.dmg * C.LEVEL_MULT[L] * (tw.shiny ? 1.5 : 1);
+    const has = (k) => tw.combos?.has(k);
+    let range = def.range + C.LEVEL_RANGE[L];
+    let dmg = def.dmg * C.LEVEL_MULT[L] * (tw.shiny ? 1.5 : 1);
+    let rate = def.rate;
+    if (tw.seed === 'rose' && has('warm')) { dmg *= 2.5; range += 0.6; }
+    if (tw.seed === 'amethyst' && has('sunlit')) dmg *= 1.35;
+    if ((tw.seed === 'amethyst' && has('twin')) || (tw.seed === 'geode' && has('rockslide'))) rate /= 1.25;
     tw.cd -= dt * (this.rushT > 0 ? 2 : 1);
     tw.pop = Math.max(0, tw.pop - dt * 2);
     const core = tw.mesh.userData.core;
@@ -658,26 +718,26 @@ export class Game {
           this.damage(t, dmg); any = true;
         }
       }
-      tw.cd = def.rate;
+      tw.cd = rate;
       if (any) { tw.flash = 0.4; this.fx.ring(tw.x, tw.z, def.color, range * 2, 0.5, 0.25); }
       return;
     }
     if (tw.cd > 0) return;
     const target = this.pickTarget(tw.x, tw.z, range);
     if (!target) return;
-    tw.cd = def.rate;
+    tw.cd = rate;
     tw.flash = 1;
     sfx.shoot(tw.seed);
     const top = new THREE.Vector3(tw.x, 1.6 + tw.level * 0.45, tw.z);
     if (tw.seed === 'amethyst') {
-      this.shots.push({ kind: 'dart', pos: top, target, dmg, color: def.color, mesh: this.fx.dart(def.color) });
+      this.shots.push({ kind: 'dart', pos: top, target, dmg, thorny: has('thorny'), color: def.color, mesh: this.fx.dart(def.color) });
     } else if (tw.seed === 'geode') {
       // lead the target a bit
       const lead = this.path.at(target.s + target.dir * target.def.speed * 0.6);
-      this.shots.push({ kind: 'geode', from: top.clone(), to: new THREE.Vector3(lead.x, 0.2, lead.z), t: 0, dur: 0.7, dmg, splash: def.splash + L * 0.25, mesh: this.fx.geode(def.color) });
+      this.shots.push({ kind: 'geode', from: top.clone(), to: new THREE.Vector3(lead.x, 0.2, lead.z), t: 0, dur: 0.7, dmg, splash: (def.splash + L * 0.25) * (has('flare') ? 1.4 : 1), sticky: has('sticky'), mesh: this.fx.geode(def.color) });
     } else if (tw.seed === 'citrine') {
       let from = top, hitSet = new Set(), cur = target;
-      for (let k = 0; k < def.chain + L; k++) {
+      for (let k = 0; k < def.chain + L + (has('sunlit') ? 1 : 0); k++) {
         if (!cur) break;
         hitSet.add(cur);
         const to = new THREE.Vector3(cur.x, 0.8, cur.z);
@@ -714,7 +774,7 @@ export class Game {
         const d = tgt.clone().sub(s.pos);
         const step = 16 * dt;
         if (d.length() <= step || s.target.dead) {
-          if (!s.target.dead) { this.damage(s.target, s.dmg); sfx.hit(); this.fx.sparkle(tgt.x, tgt.y, tgt.z, s.color, 4); }
+          if (!s.target.dead) { this.damage(s.target, s.dmg * (s.thorny && s.target.slow > 0 ? 1.4 : 1)); sfx.hit(); this.fx.sparkle(tgt.x, tgt.y, tgt.z, s.color, 4); }
           s.done = true;
         } else {
           s.pos.add(d.normalize().multiplyScalar(step));
@@ -738,9 +798,11 @@ export class Game {
         if (k >= 1) {
           s.done = true;
           sfx.shatter();
-          this.fx.shatter(s.to.x, s.to.z, '#5fe3d0');
+          this.fx.shatter(s.to.x, s.to.z, s.sticky ? '#ffb0d8' : '#5fe3d0');
           for (const t of this.thieves) {
-            if (Math.hypot(t.x - s.to.x, t.z - s.to.z) < s.splash) this.damage(t, s.dmg);
+            if (Math.hypot(t.x - s.to.x, t.z - s.to.z) >= s.splash) continue;
+            if (s.sticky) { t.slow = Math.max(t.slow, 1.6); t.slowF = Math.min(t.slow > 0 ? t.slowF : 1, 0.5); }
+            this.damage(t, s.dmg);
           }
         }
       }
@@ -824,9 +886,16 @@ export class Game {
     for (const p of this.world.pads) {
       const m = p.ring.material;
       if (sel && !p.tower) {
-        m.color.set(C.SEEDS[sel.seed].color);
-        m.opacity = 0.45 + Math.sin(time * 6) * 0.3;
-      } else { m.color.set('#ffffff'); m.opacity = p.tower ? 0 : 0.4; }
+        const combo = this.combosAt(sel.seed, p.x, p.z).size > 0;
+        m.color.set(combo ? '#ffd36b' : C.SEEDS[sel.seed].color);
+        m.opacity = combo ? 0.7 + Math.sin(time * 10) * 0.3 : 0.45 + Math.sin(time * 6) * 0.3;
+        p.ring.scale.setScalar(combo ? 1.35 + Math.sin(time * 10) * 0.08 : 1);
+      } else { m.color.set('#ffffff'); m.opacity = p.tower ? 0 : 0.4; p.ring.scale.setScalar(1); }
+    }
+    for (const l of this.comboLinks) {
+      l.flash = Math.max(0, (l.flash || 0) - dt);
+      l.mesh.material.opacity = 0.45 + Math.sin(time * 3 + l.a.x) * 0.2 + l.flash * 0.5;
+      l.mesh.scale.x = 1 + l.flash * 2;
     }
     // Range ring
     if (this.focusTower && this.towers.includes(this.focusTower)) {

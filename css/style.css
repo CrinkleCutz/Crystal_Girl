@@ -144,3 +144,25 @@ body.has-update #pauseBtn::after{content:"";position:absolute;top:-2px;right:-2p
 .power .state{font-weight:900;color:var(--gold);opacity:1;margin-top:2px}
 .power.ready{border-color:#7fead8;box-shadow:0 0 14px rgba(127,234,216,.35)}
 .power:disabled{opacity:.5}
+
+/* ---------- Heist intel (DEC-011) ---------- */
+#intel{position:absolute;left:8px;bottom:calc(84px + var(--safe-b));display:none;align-items:center;gap:5px;flex-wrap:wrap;max-width:calc(100vw - 16px);
+  background:rgba(20,35,42,.82);border:2px solid rgba(255,255,255,.16);border-radius:14px;padding:5px 8px;color:var(--cream);font-family:"Nunito";cursor:pointer;
+  pointer-events:auto}
+#intel.show{display:flex}
+#intel small{font-weight:900;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-right:2px}
+.chip{display:inline-flex;align-items:center;gap:2px;border:2px solid var(--c);border-radius:999px;padding:1px 7px 1px 4px;font-size:14px;background:rgba(0,0,0,.25)}
+.chip b{font-size:13px}
+.chip i{font-style:normal;font-size:11px}
+.chip em,.mug em{font-style:normal;font-size:9px;font-weight:900;background:#ff6a8a;color:#fff;border-radius:6px;padding:0 4px;margin-left:3px}
+.lineup{display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:14px;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.05) 0 1px,transparent 1px 22px),rgba(0,0,0,.2)}
+.mug{display:flex;gap:10px;align-items:center}
+.mugface{flex:0 0 58px;height:50px;border-radius:12px;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;gap:2px;font-size:24px;background:rgba(0,0,0,.3)}
+.mugface b{font-size:14px}
+.mug b{font-size:14px}
+.mug span{display:block;font-size:12.5px;opacity:.85;line-height:1.25}
+.mug .traits{color:var(--gold);opacity:1;font-weight:800;margin-top:2px}
+.combos{display:flex;flex-direction:column;gap:4px;margin:0 4px 8px;font-size:12.5px;line-height:1.3}
+.combos span{opacity:.75}
+.combos .on{opacity:1;color:var(--c);font-weight:800}

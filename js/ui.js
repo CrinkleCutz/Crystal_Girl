@@ -14,6 +14,7 @@ export class UI {
     this.buildSatchel();
     $('waveBtn').onclick = () => { sfx.click(); game.sendWave(); };
     $('sheet').addEventListener('pointerdown', e => e.stopPropagation());
+    $('intel').onclick = () => (this.sheetKind === 'intel' ? this.closeSheet() : this.showSheet('intel'));
   }
 
   buildSatchel() {
@@ -64,6 +65,17 @@ export class UI {
       $('waveTimer').textContent = (g.firstPlaced || g.waveIdx >= 0) ? `${Math.ceil(Math.max(0, g.countdown))}s` : 'when ready';
     }
     $('hGlim').textContent = g.glimmer;
+    // Heist intel: who's coming next (shown between waves)
+    const next = !g.waveActive && !g.over ? C.WAVES[g.waveIdx + 1] : null;
+    const ik = next ? `${g.waveIdx}` : '';
+    if (ik !== this.intelKey) {
+      this.intelKey = ik;
+      $('intel').classList.toggle('show', !!next);
+      if (next) $('intel').innerHTML = `<small>Next heist</small>` + this.lineup(next).map(([type, n]) => {
+        const d = C.THIEVES[type];
+        return `<span class="chip" style="--c:${d.color}">🦝<b>×${n}</b>${d.traits.length ? `<i>${d.traits.map(t => t.split(' ')[0]).join('')}</i>` : ''}${g.seenTypes.has(type) ? '' : '<em>NEW</em>'}</span>`;
+      }).join('');
+    }
     // Open menus follow the game live: re-render whenever what they show has changed.
     if (this.sheetKind) {
       const key = this.sheetKey();
@@ -79,8 +91,9 @@ export class UI {
     }
     if (this.sheetKind === 'tower') {
       const tw = this.tower;
-      return `${tw.level}|${tw.level < 3 && g.glimmer >= C.UPGRADE_COST(tw.seed, tw.level)}|${g.satchel.includes(null)}|${g.towers.includes(tw)}`;
+      return `${tw.level}|${tw.level < 3 && g.glimmer >= C.UPGRADE_COST(tw.seed, tw.level)}|${g.satchel.includes(null)}|${g.towers.includes(tw)}|${[...(tw.combos || [])].join()}`;
     }
+    if (this.sheetKind === 'intel') return `${g.waveIdx}|${g.waveActive}`;
     if (this.sheetKind === 'petra') {
       return Object.keys(C.ABILITIES).map(k => g.abilityLocked(k) ? 'L' : Math.ceil(g.cd[k])).join('|');
     }
@@ -92,6 +105,28 @@ export class UI {
     if (this.sheetKind === 'seeds') this.renderSeeds();
     else if (this.sheetKind === 'tower') this.renderTower();
     else if (this.sheetKind === 'petra') this.renderPetra();
+    else if (this.sheetKind === 'intel') this.renderIntel();
+  }
+
+  // [type, count] for a wave, biggest groups first
+  lineup(w) {
+    const m = new Map();
+    for (const [type, n] of w.groups) m.set(type, (m.get(type) || 0) + n);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }
+
+  renderIntel() {
+    const g = this.g, w = C.WAVES[g.waveIdx + 1];
+    if (!w || g.waveActive) return this.closeSheet();
+    const cards = this.lineup(w).map(([type, n]) => {
+      const d = C.THIEVES[type];
+      return `<div class="mug" style="--c:${d.color}"><div class="mugface">🦝<b>×${n}</b></div>
+        <div><b>${d.name}${g.seenTypes.has(type) ? '' : ' <em>NEW</em>'}</b><span>${d.blurb}</span>
+        ${d.traits.length ? `<span class="traits">${d.traits.join(' · ')}</span>` : ''}</div></div>`;
+    }).join('');
+    $('sheet').innerHTML = `<h3>Heist intel: wave ${g.waveIdx + 2} <button aria-label="Close" id="sheetX">✕</button></h3>
+      ${w.hint ? `<p class="tdesc">${w.hint}</p>` : ''}<div class="lineup">${cards}</div>`;
+    $('sheetX').onclick = () => this.closeSheet();
   }
 
   showSheet(kind) {
@@ -164,6 +199,7 @@ export class UI {
     const cost = max ? 0 : C.UPGRADE_COST(tw.seed, tw.level);
     $('sheet').innerHTML = `<h3>${tw.shiny ? 'Prismatic ' : ''}${s.name} ${'★'.repeat(tw.level)}<button aria-label="Close" id="sheetX">✕</button></h3>
       <p class="tdesc">${s.desc}</p>
+      ${this.comboInfo(tw)}
       <div class="tower-actions">
         <button class="btn-grow" id="growBtn" ${max || g.glimmer < cost ? 'disabled' : ''}>${max ? 'Fully grown' : `Grow ✦${cost}`}</button>
         <button class="btn-uproot" id="uprootBtn">Uproot &amp; move</button>
@@ -171,6 +207,14 @@ export class UI {
     $('sheetX').onclick = () => this.closeSheet();
     $('growBtn').onclick = () => g.growTower(tw);
     $('uprootBtn').onclick = () => g.uproot(tw);
+  }
+
+  comboInfo(tw) {
+    const active = [...(tw.combos || [])].map(k => C.COMBOS[k]);
+    const partners = Object.values(C.COMBOS).filter(c => (c.a === tw.seed || c.b === tw.seed) && !active.includes(c))
+      .map(c => `${C.SEEDS[c.a === tw.seed ? c.b : c.a].short} (${c.name})`);
+    return `<div class="combos">${active.map(c => `<span class="on" style="--c:${c.color}">✦ ${c.name}: ${c.desc}</span>`).join('')}
+      ${partners.length ? `<span>Combo idea: place next to ${partners.join(' or ')}.</span>` : ''}</div>`;
   }
 
   openPetra() { this.showSheet('petra'); }
