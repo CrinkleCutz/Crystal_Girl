@@ -5,7 +5,8 @@ import { initAudio, setMuted, isMuted, startMusic, stopMusic, sfx } from './audi
 import { watchForUpdates, applyUpdate } from './update.js';
 import { Sky } from './sky.js';
 import { LEVELS } from './levels.js';
-import { isUnlocked } from './progress.js';
+import { isUnlocked, savedDifficulty, saveDifficulty } from './progress.js';
+import { DIFFICULTY } from './config.js';
 import { setupHowTo } from './howto.js';
 
 const canvas = document.getElementById('c');
@@ -36,6 +37,7 @@ const sky = new Sky(scene, lowPower);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
 const game = new Game(renderer, scene, camera);
 window.__game = game; // handy for debugging from the console
+game.difficulty = savedDifficulty();
 
 let mode = 'title';
 // ---------- Camera fitting ----------
@@ -93,7 +95,7 @@ function startLevel(levelIdx, seed) {
   $('hud').classList.add('show');
   game.loadLevel(levelIdx, seed);
   game.speed = 1; $('speedBtn').textContent = '1×';
-  $('pauseInfo').textContent = `${LEVELS[levelIdx].icon} ${LEVELS[levelIdx].name} · Map #${seed}`;
+  $('pauseInfo').textContent = `${LEVELS[levelIdx].icon} ${LEVELS[levelIdx].name} · ${DIFFICULTY[game.difficulty].name} · Map #${seed}`;
   fitCamera();
   startMusic(false);
 }
@@ -214,6 +216,7 @@ loop();
 
 $('loading').classList.remove('show');
 $('title').classList.add('show');
+game.ui.renderDifficulty(d => { game.difficulty = d; saveDifficulty(d); sfx.click(); });
 
 // ---------- New version on the server? Offer it, never force it (DEC-009) ----------
 watchForUpdates(() => {

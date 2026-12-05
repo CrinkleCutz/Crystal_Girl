@@ -9,7 +9,8 @@ const PAGES = [
     icon: '💎', title: 'Save the shards!',
     body: `<p>Petra is <b>Crystal Girl</b>. She can grow magic crystals.</p>
       <p>The <b>Bandit Raccoons</b> want to steal the shards from her vault 🦝💨</p>
-      <p>Stop them all, from morning until midnight, and you win!</p>`,
+      <p>Stop them all, from morning until midnight, and you win!</p>
+      <p>New here? Start on <b>🌱 Easy</b>. When it feels too easy, pick a harder level on the title screen.</p>`,
   },
   {
     icon: '🌱', title: '1. Grow a crystal',

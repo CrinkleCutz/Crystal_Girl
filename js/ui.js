@@ -287,16 +287,25 @@ export class UI {
       ? `Petra kept ${left} of ${C.TOTAL_SHARDS} shards. The Bandit Raccoons slink back to their bins, empty-pawed${lost ? ` (mostly: they got away with ${lost})` : ''}.` +
         (last ? ' Crystal City sleeps soundly, all year round.' : ` Next stop: ${LEVELS[g.levelIdx + 1].name}.`)
       : `The Bandit Raccoons got away with every shard. Somewhere across town, a very smug raccoon is wearing your crystals as a crown.`;
-    record(g.levelIdx, won, stars);
+    record(g.levelIdx, won, stars, g.difficulty);
     $('nextBtn').style.display = won && !last ? '' : 'none';
     $('againBtn').textContent = won ? 'Replay this map' : 'Try again';
     setTimeout(() => $('end').classList.add('show'), 900);
   }
 
+  // Difficulty picker on the title screen
+  renderDifficulty(onPick) {
+    const cur = this.g.difficulty;
+    $('diffPick').innerHTML = C.DIFFICULTY.map((D, i) =>
+      `<button class="diff diff-${D.id}${i === cur ? ' on' : ''}" data-d="${i}" role="radio" aria-checked="${i === cur}"><span>${D.icon}</span>${D.name}</button>`).join('');
+    $('diffBlurb').textContent = C.DIFFICULTY[cur].blurb;
+    $('diffPick').querySelectorAll('.diff').forEach(b => (b.onclick = () => { onPick(+b.dataset.d); this.renderDifficulty(onPick); }));
+  }
+
   // Season picker
   renderLevels(isUnlocked, onPick) {
     $('levelCards').innerHTML = LEVELS.map((L, i) => {
-      const open = isUnlocked(i), best = bestStars(i);
+      const open = isUnlocked(i), best = bestStars(i, this.g.difficulty);
       return `<button class="lvl lvl-${L.id}" data-i="${i}" ${open ? '' : 'disabled'}>
         <span class="lvl-icon">${open ? L.icon : '🔒'}</span>
         <span class="lvl-text"><b>${i + 1}. ${L.name}</b><small>${L.season} · ${'●'.repeat(i + 1)}${'○'.repeat(LEVELS.length - 1 - i)}</small>
@@ -304,5 +313,7 @@ export class UI {
         <span class="lvl-stars">${best ? '★'.repeat(best) + '☆'.repeat(3 - best) : ''}</span></button>`;
     }).join('');
     $('levelCards').querySelectorAll('.lvl').forEach(b => (b.onclick = () => onPick(+b.dataset.i)));
+    const D = C.DIFFICULTY[this.g.difficulty];
+    $('diffNow').innerHTML = `${D.icon} <b>${D.name}</b> <small>(change it on the title screen)</small>`;
   }
 }

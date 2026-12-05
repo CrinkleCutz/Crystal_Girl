@@ -19,6 +19,7 @@ export class Game {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     this.world = null;
+    this.difficulty = 0;   // index into C.DIFFICULTY, set before loadLevel
     this.night = 0;
     this.fx = new FX(scene);
     this.ui = new UI(this);
@@ -62,7 +63,7 @@ export class Game {
     this.layout = generateLayout(levelIdx, seed);
     this.world = buildWorld(this.scene, this.layout, this.level.id);
     this.path = this.world.path;
-    this.waves = makeWaves(levelIdx);
+    this.waves = makeWaves(levelIdx, this.diff);
     this.reset();
   }
 
@@ -79,7 +80,7 @@ export class Game {
     this.fx.clear();
     this.thieves = []; this.loose = []; this.towers = []; this.shots = [];
     this.vaultCount = C.TOTAL_SHARDS; this.lost = 0;
-    this.glimmer = this.level.startGlimmer;
+    this.glimmer = Math.round(this.level.startGlimmer * this.diff.glimmer);
     this.movingPad = null;
     this.dayP = 0;
     for (const sp of this.world.spots) sp.mesh.visible = false;
@@ -109,7 +110,11 @@ export class Game {
   get dayTarget() { return this.waveIdx < 0 ? 0 : (this.waveIdx + 1) / this.waves.length; }
   seedLocked(k) { const s = C.SEEDS[k]; return !!s.unlock && this.levelIdx === 0 && this.waveIdx + 1 < s.unlock; }
 
-  get emboldened() { return 1 + this.lost * C.EMBOLDEN_PER_SHARD; }
+  get emboldened() { return 1 + this.lost * C.EMBOLDEN_PER_SHARD * this.diff.embolden; }
+  get diff() { return C.DIFFICULTY[this.difficulty] || C.DIFFICULTY[0]; }
+  // Harder modes ramp up over the day: a little tougher in the morning, full strength by midnight,
+  // so a new player isn't flattened in wave 2 but the late waves really test a defence.
+  get diffHp() { const f = Math.max(0, this.waveIdx) / Math.max(1, this.waves.length - 1); return 1 + (this.diff.hp - 1) * (0.3 + 0.7 * f); }
   get carried() { return this.thieves.reduce((n, t) => n + t.carrying, 0); }
   get petraCarry() { return this.petraBag.children.length; }
   abilityLocked(k) { const a = C.ABILITIES[k]; return !!a.unlock && this.waveIdx + 1 < a.unlock; }
@@ -554,7 +559,7 @@ export class Game {
     const def = C.THIEVES[type];
     const mesh = M.raccoon(def.model || type);
     mesh.scale.setScalar(def.scale);
-    const hpScale = (1 + Math.max(0, this.waveIdx) * C.WAVE_HP_GROWTH) * this.level.hpMul * this.emboldened;
+    const hpScale = (1 + Math.max(0, this.waveIdx) * C.WAVE_HP_GROWTH) * this.level.hpMul * this.diffHp * this.emboldened;
     const hpBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#1b1320', depthTest: false }));
     hpBg.scale.set(1, 0.12, 1);
     const hpFg = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#7dff9a', depthTest: false }));
@@ -612,7 +617,7 @@ export class Game {
     this.scene.remove(t.mesh);
     sfx.poof();
     this.fx.puff(t.x, 0.6, t.z);
-    const reward = t.def.reward;
+    const reward = Math.max(1, Math.round(t.def.reward * this.diff.glimmer));
     this.glimmer += reward;
     this.ui.floater(t.x, 1.6, t.z, `+${reward}✦`);
     for (let k = 0; k < t.carrying; k++) this.dropShard(t.s - k * 0.4);
@@ -695,7 +700,7 @@ export class Game {
       if (t.frozen > 0) { t.frozen -= dt; continue; }
       t.slow = Math.max(0, t.slow - dt);
       const slowF = t.slow > 0 ? t.slowF : 1;
-      const v = t.def.speed * slowF * (1 + (this.emboldened - 1) * 0.35);
+      const v = t.def.speed * this.diff.speed * slowF * (1 + (this.emboldened - 1) * 0.35);
       t.s += t.dir * v * dt;
       if (t.dir > 0) {
         // grab a loose shard on the way in
@@ -766,7 +771,7 @@ export class Game {
     if (this.vaultCount + this.loose.length + this.carried + this.petraCarry === 0) return this.end(false);
     if (this.waveActive && !this.spawnQueue.length && !this.thieves.length && !this.loose.length && !this.petraCarry) {
       this.waveActive = false;
-      const bonus = 12 + (this.waveIdx + 1) * 3;
+      const bonus = Math.round((12 + (this.waveIdx + 1) * 3) * this.diff.glimmer);
       this.glimmer += bonus;
       if (this.waveIdx >= this.waves.length - 1) return this.end(true);
       this.countdown = C.WAVE_GAP;
@@ -870,7 +875,7 @@ export class Game {
       this.shots.push({ kind: 'dart', pos: top, target, dmg, thorny: has('thorny'), color: def.color, mesh: this.fx.dart(def.color) });
     } else if (tw.seed === 'geode') {
       // lead the target a bit
-      const lead = this.path.at(target.s + target.dir * target.def.speed * 0.6);
+      const lead = this.path.at(target.s + target.dir * target.def.speed * this.diff.speed * 0.6);
       this.shots.push({ kind: 'geode', from: top.clone(), to: new THREE.Vector3(lead.x, 0.2, lead.z), t: 0, dur: 0.7, dmg, splash: (def.splash + L * 0.25) * (has('flare') ? 1.4 : 1), sticky: has('sticky'), mesh: this.fx.geode(def.color) });
     } else if (tw.seed === 'citrine') {
       let from = top, hitSet = new Set(), cur = target;

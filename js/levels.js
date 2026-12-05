@@ -46,9 +46,9 @@ const BOSS = [
   { groups: [['boss', 3, 7, 0], ['bruiser', 9, 1.1, 2], ['dasher', 14, 0.4, 6], ['stack', 4, 1.8, 9]], hint: 'Final heist. Hold the vault!' },
 ];
 
-export function makeWaves(levelIdx) {
+export function makeWaves(levelIdx, diff = { count: 1 }) {
   const L = LEVELS[levelIdx];
-  const more = 1 + levelIdx * 0.12;            // thieves per group
+  const more = (1 + levelIdx * 0.12) * diff.count;   // thieves per group
   const tighter = 1 - levelIdx * 0.07;         // spacing between them
   const waves = SCRIPT.map(w => ({
     hint: w.hint,

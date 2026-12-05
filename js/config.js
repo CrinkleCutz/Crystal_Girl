@@ -99,3 +99,13 @@ export const WAVES = [
   { groups: [['boss', 3, 6, 0], ['bruiser', 10, 1.0, 2], ['dasher', 14, 0.4, 6]], hint: 'Final heist. Hold the vault!' },
 ];
 export const WAVE_HP_GROWTH = 0.17;
+
+// Difficulty (DEC-015). Easy is the original balance; each step multiplies the gang.
+// hp: thief toughness · count: thieves per group · speed · glimmer: start money and rewards
+// · embolden: how much tougher the gang gets per escaped shard.
+export const DIFFICULTY = [
+  { id: 'easy',   name: 'Easy',         icon: '🌱', blurb: 'Relaxed. Great for learning.',            hp: 1.0,  count: 1.0,  speed: 1.0,  glimmer: 1.0,  embolden: 1.0 },
+  { id: 'normal', name: 'Normal',       icon: '💎', blurb: 'Plan your crystals and use combos.',      hp: 1.7,  count: 1.12, speed: 1.05, glimmer: 0.95, embolden: 1.2 },
+  { id: 'hard',   name: 'Hard',         icon: '🔥', blurb: 'Every pad and power counts.',             hp: 2.4,  count: 1.22, speed: 1.08, glimmer: 0.9,  embolden: 1.4 },
+  { id: 'heist',  name: 'Heist Master', icon: '🦝', blurb: 'The whole gang at full strength. Good luck!', hp: 3.0, count: 1.28, speed: 1.1, glimmer: 0.88, embolden: 1.6 },
+];

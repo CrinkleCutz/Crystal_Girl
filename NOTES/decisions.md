@@ -269,3 +269,29 @@ Track architectural and implementation decisions with context and rationale.
 **Consequences**:
 - Night pools are transparent quads: cheap, no extra real lights or shader cost.
 - Probe `petra.mjs`: 20/20 plot taps reach the plot on phone and desktop after she rests.
+
+### [DEC-015] Difficulty levels: Easy (the original balance) → Normal → Hard → Heist Master
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner: too easy to get through every season. Add a difficulty choice on the title screen; the current game is "Easy".
+
+**Options Considered**:
+1. Flat multipliers from wave 1: the first test collapsed even the strong bot by wave 2–4 on Hard. A wall, not a challenge.
+2. **Ramp**: extra toughness grows over the day (30% of the bonus in wave 1 → 100% at midnight), plus more thieves, slightly faster, a little less glimmer, and the gang toughens more per escaped shard. Chosen.
+
+**Decision** (`C.DIFFICULTY`):
+- Normal: hp ×1.7, count ×1.12, speed ×1.05, glimmer ×0.95, embolden ×1.2
+- Hard: hp ×2.4, count ×1.22, speed ×1.08, glimmer ×0.9, embolden ×1.4
+- Heist Master: hp ×3.0, count ×1.28, speed ×1.1, glimmer ×0.88, embolden ×1.6
+- The choice is remembered (`cg_progress.difficulty`). Stars are kept per difficulty (Easy keeps the old key, so existing stars survive); winning on any difficulty unlocks the next season. Pause shows the difficulty.
+
+**Evidence** (scratchpad `sim.mjs`, strong bot = fills plots, upgrades, uses powers; weak bot = ≤6 towers, no upgrades or powers):
+- Easy: strong bot 8/8 wins with 20/20; weak bot wins spring and summer only.
+- Normal: strong bot 8/8 with 20/20; weak bot loses every season (by wave 6–10).
+- Hard: strong bot 7/8 (autumn once kept 15; winter lost once at wave 9).
+- Heist Master: strong bot wins spring and summer 6/6 with 20/20, autumn 3/3 keeping 15, winter 1/3.
+
+**Consequences**:
+- The bots aren't people. Tune with real playtests, especially Normal and Heist Master winter.

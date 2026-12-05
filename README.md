@@ -7,7 +7,7 @@ Fifteen-year-old Petra Lampros can grow living crystal from almost nothing. As C
 A browser 3D tower-defense game where you **grow** your towers: plant crystal seeds in the secret garden, harvest them, set them along the road, and grow them bigger. Works on phones (tap everything) and desktop.
 
 ## Seasons
-Four levels, one day each (morning → midnight), 11 waves + a boss wave: 🌸 Blossom Village (spring, easiest) → ☀️ Sunny Bay City (summer) → 🍂 Pumpkin Hollow (autumn) → ❄️ Frostpeak (winter, hardest). Every map is generated from a seed and checked against fairness rules (see `js/levelgen.js`); Pause shows the map number, and you can replay the same map or try a new one. Win a season to unlock the next. Add `?unlock=all` to the URL to open every season.
+Four levels, one day each (morning → midnight), 11 waves + a boss wave: 🌸 Blossom Village (spring, easiest) → ☀️ Sunny Bay City (summer) → 🍂 Pumpkin Hollow (autumn) → ❄️ Frostpeak (winter, hardest). Every map is generated from a seed and checked against fairness rules (see `js/levelgen.js`); Pause shows the map number, and you can replay the same map or try a new one. Win a season to unlock the next. Pick a difficulty on the title screen: 🌱 Easy, 💎 Normal, 🔥 Hard or 🦝 Heist Master. Add `?unlock=all` to the URL to open every season.
 
 ## How to play
 1. Tap a garden plot → pick a seed (costs ✦ glimmer).
