@@ -13,10 +13,13 @@ const PETRA_QUIPS = ['Hey! Those are mine!', 'Put that DOWN.', 'Not my shards!',
 const RACCOON_QUIPS = ['Yoink!', 'Mine now!', 'Hehehe!', 'Shiny!!', 'Gotta go fast!', 'For the bins!'];
 const pickOne = (a) => a[(Math.random() * a.length) | 0];
 
+const LAMP_LIT = new THREE.Color('#ffd29a');   // lamplight tints each part by its own colour, so masks stay dark
+
 export class Game {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     this.world = null;
+    this.night = 0;
     this.fx = new FX(scene);
     this.ui = new UI(this);
     this.petra = M.petra();
@@ -89,7 +92,8 @@ export class Game {
     this.petra.position.set(C.PETRA_HOME[0], 0, C.PETRA_HOME[1]);
     this.petra.rotation.set(0, Math.PI, 0);
     this.petraTarget.copy(this.petra.position);
-    this.petraFetch = null; this.petraFlying = false; this.petraAlt = 0;
+    this.petraFetch = null; this.petraFlying = false; this.petraAlt = 0; this.petraTendT = 0;
+    this.restKey = '';
     this.petraHinted = false;
     this.speed = 1; this.time = 0;
     this.over = false; this.paused = false;
@@ -166,7 +170,8 @@ export class Game {
     // Direct hits on plots/pads win over Petra's generous tap zone; she wins over near-misses.
     const hit = this.pick(x, y);
     const pd = this.petraDist(x, y);
-    if (pd < 22 || (hit.near !== false && this.hitsPetra(x, y))) return this.openPetra();
+    const onPlot = hit.kind === 'plot' && hit.near === false;   // the garden always wins: Petra stands near it a lot
+    if (!onPlot && (pd < 22 || (hit.near !== false && this.hitsPetra(x, y)))) return this.openPetra();
     if (hit.kind === 'plot') return this.tapPlot(hit.index);
     if (hit.kind === 'pad') {
       const pad = this.world.pads[hit.index];
@@ -185,6 +190,7 @@ export class Game {
   tapPlot(i) {
     const plot = this.world.plots[i];
     this.walkPetra(plot.x - 1.4, plot.z + 0.6);
+    this.petraTendT = 1.4;   // tend for a moment, then step aside (see restSpot)
     if (!plot.seed) return this.ui.openSeeds(i);
     if (plot.t < 1) {
       plot.t = Math.min(1, plot.t + 0.9 / C.SEEDS[plot.seed].grow);
@@ -476,6 +482,48 @@ export class Game {
   }
 
   walkPetra(x, z) { this.petraTarget.set(x, 0, z); }
+  blocked(x, y, z) {
+    _v.set(x, y, z).sub(this.camera.position); const far = _v.length(); _v.divideScalar(far);
+    this.raycaster.set(this.camera.position, _v); this.raycaster.far = far - 0.3;
+    const vis = this.world.scenery.filter(o => o.visible);
+    const hit = this.raycaster.intersectObjects(vis, true).length > 0;
+    this.raycaster.far = Infinity;
+    return hit;
+  }
+  camKey() { const p = this.camera.position; return `${p.x.toFixed(1)},${p.z.toFixed(1)},${innerWidth}x${innerHeight}`; }
+  goRest() { const [x, z] = this.restSpot(); this.petraTendT = 0; this.restKey = this.camKey(); this.petraTarget.set(x, 0, z); }
+
+  // Where Petra waits: near the garden, but where her whole body (feet to head, on screen)
+  // covers no garden plot and not the vault, and stays clear of the HUD. Depends on the camera,
+  // so it is recomputed when the view changes (portrait vs landscape look at the garden differently).
+  restSpot() {
+    const cam = this.camera; cam.updateMatrixWorld();
+    this.world.root.updateMatrixWorld(true);
+    const W = innerWidth, H = innerHeight;
+    const scr = (x, y, z) => { _v.set(x, y, z).project(cam); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; };
+    const box = (pts) => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+    const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const keepOut = [];
+    for (const p of this.world.plots) { const r = 1.3; keepOut.push(box([scr(p.x - r, 0, p.z - r), scr(p.x + r, 0, p.z - r), scr(p.x - r, 0, p.z + r), scr(p.x + r, 0, p.z + r), scr(p.x, 1.2, p.z)])); }
+    const [vx, vz] = C.VAULT_POS; keepOut.push(box([scr(vx - 1.7, 0, vz - 1.7), scr(vx + 1.7, 0, vz + 1.7), scr(vx - 1.7, 0, vz + 1.7), scr(vx + 1.7, 0, vz - 1.7), scr(vx, 1.6, vz)]));
+    const gx = C.PLOTS.reduce((a, p) => a + p[0], 0) / C.PLOTS.length, gz = C.PLOTS.reduce((a, p) => a + p[1], 0) / C.PLOTS.length;
+    let best = C.PETRA_HOME, bestScore = Infinity;
+    for (let ring = 3.2; ring <= 7.2; ring += 1) for (let a = 0; a < 24; a++) {
+      const x = gx + Math.cos(a / 24 * Math.PI * 2) * ring, z = gz + Math.sin(a / 24 * Math.PI * 2) * ring;
+      if (Math.abs(x) > 11.5 || z < -18.2 || z > -5.4) continue;   // stay inside the hedge (garden edge z = -4.6)
+      if (this.world.pads.some(p => Math.hypot(p.x - x, p.z - z) < 1.6)) continue;
+      const h = 1.6 * 1.75, w = 0.55 * 1.6;
+      const me = box([scr(x - w, 0, z), scr(x + w, 0, z), scr(x, h, z), scr(x, 0, z - w), scr(x, 0, z + w), scr(x - w, h, z), scr(x + w, h, z)]);
+      const pad = 8;
+      if (me[0] < pad || me[2] > W - pad || me[1] < 70 || me[3] > H - 170) continue;
+      if (keepOut.some(k => hit(me, [k[0] - pad, k[1] - pad, k[2] + pad, k[3] + pad]))) continue;
+      // and nothing (trees, houses) between the camera and her
+      if ([0.6, 1.6, 2.4].some(y => this.blocked(x, y, z))) continue;
+      const score = Math.hypot(x - gx, z - gz) + Math.hypot(x - vx, z - vz) * 0.3;
+      if (score < bestScore) { bestScore = score; best = [x, z]; }
+    }
+    return best;
+  }
   castPetra() { this.petraCast = 0.8; }
 
   // ---------------- Waves ----------------
@@ -521,8 +569,14 @@ export class Game {
       // emboldened gang members glow red-eyed
       mesh.traverse(o => { if (o.isMesh && o.material.emissive && o.material.color.getHexString() === 'ffffff') o.material = M.mat('#ff6a6a', { emissive: '#ff3030', emissiveIntensity: 1 }); });
     }
+    // Own copies of the fur materials so street lamps can light each raccoon separately at night.
+    const litMats = [];
+    mesh.traverse(o => {
+      if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material.emissive.getHex() !== 0) return;   // leave glowing bits (eyes) alone
+      o.material = o.material.clone(); o.material.emissive.copy(o.material.color).multiply(LAMP_LIT); o.material.emissiveIntensity = 0; litMats.push(o.material);
+    });
     const t = {
-      type, def, mesh, bar, hpFg, carryG,
+      type, def, mesh, bar, hpFg, carryG, litMats, lit: 0,
       hp: def.hp * hpScale, maxHp: def.hp * hpScale,
       s, dir, carrying: 0, slow: 0, slowF: 1, frozen: 0, x: 0, z: 0, phase: Math.random() * 6, split: false, dead: false,
     };
@@ -743,6 +797,9 @@ export class Game {
     else { gx = this.petraTarget.x; gz = this.petraTarget.z; }
     this.petraFlying = !!(this.petraFetch || this.petraCarry);
     const dx = gx - P.x, dz = gz - P.z, d = Math.hypot(dx, dz);
+    // After tending a plot she steps aside so the garden stays clear to tap.
+    if (!this.petraFlying && this.petraTendT > 0 && d < 0.2 && (this.petraTendT -= dt) <= 0) this.goRest();
+    if (!this.petraFlying && this.petraTendT <= 0 && this.restKey !== this.camKey()) this.goRest();
     this.petraMoving = d > 0.1;
     if (this.petraMoving) {
       const step = Math.min(d, dt * (this.petraFlying ? C.PETRA_FLY_SPEED : 4.5));
@@ -766,7 +823,7 @@ export class Game {
       this.updateVault();
       sfx.returned();
       this.fx.sparkle(C.VAULT_POS[0], 1.2, C.VAULT_POS[1], '#ff9ec7', 18);
-      this.petraTarget.set(C.PETRA_HOME[0], 0, C.PETRA_HOME[1]);
+      this.goRest();
       this.ui.refresh();
     }
   }
@@ -917,6 +974,14 @@ export class Game {
       t.hop = Math.max(0, (t.hop || 0) - pd);
       const hopY = t.hop > 0 ? Math.sin((t.hop / 0.6) * Math.PI) * 1.2 : 0;
       m.position.set(t.x, bob + hopY, t.z);
+      // practical light: brighter inside a lamp's or porch's pool of light, after dark
+      if (this.night > 0.02) {
+        let L = 0;
+        for (const sp of this.world.lightSpots) { const d = Math.hypot(sp.x - t.x, sp.z - t.z); if (d < sp.r) L = Math.max(L, 1 - d / sp.r); }
+        const want = this.night * Math.min(1, L * 1.6) * 0.75;
+        t.lit += (want - t.lit) * Math.min(1, dt * 8);
+      } else t.lit = 0;
+      for (const lm of t.litMats) lm.emissiveIntensity = t.lit;
       u.body.rotation.z = Math.sin(t.phase) * 0.12;
       if (u.feet) u.feet.forEach(f => (f.position.z = 0.05 + Math.sin(t.phase + (f.userData.side > 0 ? 0 : Math.PI)) * 0.15));
       if (u.tail) u.tail.rotation.z = Math.sin(t.phase * 0.5) * 0.4;

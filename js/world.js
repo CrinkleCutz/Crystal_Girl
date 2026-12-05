@@ -18,6 +18,20 @@ export function buildWorld(scene, layout, themeId) {
   const PATH = layout.path;
   const path = new Path(PATH);
   const nightLights = [];   // things that light up after sunset
+  const lightSpots = [];    // pools of practical light at night: {x, z, r} (lamps, porches). Raccoons inside them light up.
+  const scenery = [];       // trees/buildings/props/backdrop: may be hidden if they block the camera's view of the road (R12)
+  const poolTex = tex('glow');
+  const poolColor = T.poolColor || '#ffc77a';
+  // A warm pool of light on the ground. Additive, so it brightens what's under it only after dark.
+  const lightPool = (x, z, rad, k, parent = root) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2, rad * 2), new THREE.MeshBasicMaterial({
+      map: poolTex, color: poolColor, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z); m.renderOrder = 1;
+    parent.add(m);
+    nightLights.push({ pool: m, k });
+    return m;
+  };
 
   // ---------- Ground ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260),
@@ -83,6 +97,53 @@ export function buildWorld(scene, layout, themeId) {
   const occupy = (x, z, rad) => placed.push([x, z, rad]);
   const nearPad = (x, z, d) => pads.some(p => Math.hypot(p.x - x, p.z - z) < d) || spotsXZ.some(p => Math.hypot(p.x - x, p.z - z) < d);
 
+  // ---------- Street lamps: every stretch of road gets a pool of light at night ----------
+  // Spaced so pools (radius LAMP_R) overlap along the road; alternate sides; nudge along the
+  // road to dodge pads, move spots and the gate. Inside the garden the vault's glow does the job.
+  const LAMP_R = 3.6, LAMP_STEP = 6.2;
+  for (let s = 2.5, k = 0; s < path.length - 4; s += LAMP_STEP, k++) {
+    let done = false;
+    for (const ds of [0, 1, -1, 2, -2]) for (const side of (k % 2 ? [1, -1] : [-1, 1])) {
+      if (done) break;
+      const p = path.at(Math.min(path.length - 1, Math.max(0, s + ds)));
+      const lx = p.x + p.dz * side * 1.6, lz = p.z - p.dx * side * 1.6;
+      if (lz < GARDEN_EDGE + 0.8 || nearPad(lx, lz, 1.4) || path.distTo(lx, lz) < ROAD_W / 2 + 0.25) continue;
+      if (Math.abs(lx - sx) < 2.2 && lz > 17) continue;
+      const l = M.lamp(); l.position.set(lx, 0, lz); root.add(l);
+      nightLights.push({ lamp: l });
+      occupy(lx, lz, 0.4);
+      // the pool sits between the lamp and the road centre, so it lights the road
+      const px = lx - p.dz * side * 0.8, pz = lz + p.dx * side * 0.8;
+      lightPool(px, pz, LAMP_R, 0.62);
+      lightSpots.push({ x: px, z: pz, r: LAMP_R });
+      done = true;
+    }
+  }
+
+  // Porch light on the side of a house that faces the road, with a pool of light in front of it.
+  const porchLight = (b, x, z, w, d) => {
+    const near = path.nearest(x, z);
+    if (!near || near.d > Math.max(w, d) / 2 + 4) return;
+    b.updateMatrixWorld();
+    // which of the house's four faces points most toward the road?
+    let best = null;
+    for (const [lx, lz, half] of [[1, 0, w / 2], [-1, 0, w / 2], [0, 1, d / 2], [0, -1, d / 2]]) {
+      const dir = new THREE.Vector3(lx, 0, lz).applyQuaternion(b.quaternion);
+      const dot = dir.x * (near.x - x) + dir.z * (near.z - z);
+      if (!best || dot > best.dot) best = { dot, lx, lz, half };
+    }
+    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), porchMat);
+    lantern.position.set(best.lx * (best.half + 0.12) + (best.lz ? 0.45 : 0), 1.35, best.lz * (best.half + 0.12) + (best.lx ? 0.45 : 0));
+    b.add(lantern);
+    const pool = lightPool(best.lx * (best.half + 1.2), best.lz * (best.half + 1.2), 2.5, 0.5, b);
+    pool.position.y = 0.11;
+    pool.rotation.set(-Math.PI / 2, 0, 0);
+    const wp = new THREE.Vector3(); pool.getWorldPosition(wp);
+    lightSpots.push({ x: wp.x, z: wp.z, r: 2.5 });
+  };
+  const porchMat = M.mat('#fff0b8', { emissive: '#ffc76a', emissiveIntensity: 0.15 }).clone();
+  nightLights.push({ mat: porchMat, on: 2.4 });
+
   // ---------- City: buildings, trees, props ----------
   for (let z = GARDEN_EDGE + 1.8; z <= 18.5; z += 2.6) {
     for (let x = -12; x <= 12; x += 2.6) {
@@ -94,7 +155,7 @@ export function buildWorld(scene, layout, themeId) {
       if (roll > T.density + T.treeChance) continue;
       if (roll > T.density) {
         const t = M.tree(r, 0.7, T.trees[(r() * T.trees.length) | 0]);
-        t.position.set(jx, 0, jz); root.add(t);
+        t.position.set(jx, 0, jz); root.add(t); scenery.push(t);
       } else {
         // keep buildings low next to pads so they never hide a pad from the camera
         let h = T.height[0] + r() * (T.height[1] - T.height[0]) + (Math.abs(x) > 9 ? 1.2 : 0);
@@ -102,7 +163,8 @@ export function buildWorld(scene, layout, themeId) {
         const b = M.building(r, w, d, h, T.style, T.palette);
         b.position.set(jx, 0, jz);
         b.rotation.y = ((r() * 4) | 0) * Math.PI / 2;
-        root.add(b);
+        root.add(b); scenery.push(b);
+        porchLight(b, jx, jz, w, d);
       }
       occupy(jx, jz, rad);
     }
@@ -114,23 +176,12 @@ export function buildWorld(scene, layout, themeId) {
     const x = -12 + r() * 24, z = GARDEN_EDGE + 1.6 + r() * 17;
     const { obj, rad } = makeProp(name, r);
     if (!free(x, z, rad, { gap: 0.2 })) continue;
-    obj.position.set(x, 0, z); root.add(obj); occupy(x, z, rad); n++;
+    obj.position.set(x, 0, z); root.add(obj); occupy(x, z, rad); n++; scenery.push(obj);
     if (obj.userData.nightMat) nightLights.push({ mat: obj.userData.nightMat, on: 2.2 });
     if (obj.userData.nightMats) obj.userData.nightMats.forEach(m => nightLights.push({ mat: m, on: 1.6 }));
   }
-  // street lamps along the road
-  const lampStep = path.length / T.lampsAt;
-  for (let s = lampStep * 0.6, k = 0; s < path.length - 8; s += lampStep, k++) {
-    const p = path.at(s);
-    const side = k % 2 ? 1 : -1;
-    const lx = p.x + p.dz * side * 1.6, lz = p.z - p.dx * side * 1.6;
-    if (nearPad(lx, lz, 1.4) || lz < GARDEN_EDGE + 0.8) continue;
-    const l = M.lamp(); l.position.set(lx, 0, lz); root.add(l);
-    nightLights.push({ lamp: l });
-  }
-
   // ---------- Backdrop beyond the board ----------
-  buildBackdrop(root, T, r);
+  buildBackdrop(root, T, r, scenery);
 
   // ---------- The secret garden ----------
   const ax = layout.archX;
@@ -183,14 +234,14 @@ export function buildWorld(scene, layout, themeId) {
   for (const [x, z] of [[-12, -8], [11.5, -7.5], [12, -17.5], [-3.5, -18.5], [4.5, -18.8], [-12.5, -18]]) {
     const kind = T.garden[2];
     if (!gfree(x, z, 1.2)) continue;
-    const t = M.tree(r, 1.1, kind); t.position.set(x, 0, z); root.add(t); occupy(x, z, 1.2);
+    const t = M.tree(r, 1.1, kind); t.position.set(x, 0, z); root.add(t); occupy(x, z, 1.2); scenery.push(t);
   }
   for (let i = 0; i < 60; i++) {
     const x = -12.5 + r() * 25, z = -18.5 + r() * 13.4;
     const name = T.garden[(r() * 2) | 0];
     const { obj, rad } = makeProp(name, r);
     if (!gfree(x, z, rad)) continue;
-    obj.position.set(x, 0, z); root.add(obj); occupy(x, z, rad);
+    obj.position.set(x, 0, z); root.add(obj); occupy(x, z, rad); scenery.push(obj);
     if (obj.userData.nightMat) nightLights.push({ mat: obj.userData.nightMat, on: 2.2 });
   }
 
@@ -281,35 +332,44 @@ export function buildWorld(scene, layout, themeId) {
 
   return {
     root, path, pads: padObjs, spots: spotObjs, plots: plotObjs, vault, shardMeshes, vaultGlow, gate,
-    canLid: can.userData.lid, nightLights, weather, theme: T,
+    canLid: can.userData.lid, nightLights, lightSpots, scenery, weather, theme: T,
+    clearSightlines: (camera) => clearSightlines(camera, path, scenery),
   };
 }
 
-function buildBackdrop(root, T, r) {
+// Board edge for the backdrop rule: scenery beyond the board must keep its whole footprint
+// (not just its centre) at least BOARD_MARGIN away from it, so nothing big leans over the road.
+const BOARD = { minX: -14.5, maxX: 14.5, minZ: -20.5, maxZ: 21.5 }, BOARD_MARGIN = 2;
+const distToBoard = (x, z) => Math.hypot(Math.max(BOARD.minX - x, 0, x - BOARD.maxX), Math.max(BOARD.minZ - z, 0, z - BOARD.maxZ));
+
+function buildBackdrop(root, T, r, scenery) {
+  // fn builds the object and returns { obj, rad } (footprint radius); it is kept only if it clears the board
   const ring = (n, inner, outer, fn) => {
     for (let i = 0; i < n; i++) {
       const a = r() * Math.PI * 2, d = inner + r() * (outer - inner);
       const x = Math.cos(a) * d * 0.75, z = 0.5 + Math.sin(a) * d;
-      if (Math.abs(x) < 14.5 && z > -20.5 && z < 21.5) continue;
-      fn(x, z);
+      const made = fn(x, z);
+      if (!made) continue;
+      if (distToBoard(x, z) < made.rad + BOARD_MARGIN) continue;
+      made.obj.position.set(x, made.y ?? 0, z); root.add(made.obj); scenery.push(made.obj);
     }
   };
   if (T.backdrop === 'hills') {
-    ring(22, 40, 70, (x, z) => { const h = M.hill(r, 5 + r() * 6, T.hillColor); h.position.set(x, -0.2, z); root.add(h); });
-    ring(30, 18, 30, (x, z) => { const t = M.tree(r, 1 + r() * 0.5, r() < 0.5 ? 'blossom' : 'round'); t.position.set(x, 0, z); root.add(t); });
+    ring(22, 40, 70, () => { const rad = 5 + r() * 6; return { obj: M.hill(r, rad, T.hillColor), rad, y: -0.2 }; });
+    ring(30, 18, 30, () => ({ obj: M.tree(r, 1 + r() * 0.5, r() < 0.5 ? 'blossom' : 'round'), rad: 1.6 }));
   } else if (T.backdrop === 'sea') {
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(6, 200), M.mat('#f4e0b0', { flatShading: false }));
     sand.rotation.x = -Math.PI / 2; sand.position.set(17, 0.02, 0); root.add(sand);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(120, 200), M.waterMat());
     sea.rotation.x = -Math.PI / 2; sea.position.set(80, 0.04, 0); root.add(sea);
-    for (let i = 0; i < 6; i++) { const b = M.boat(r); b.position.set(24 + r() * 30, 0, -30 + r() * 60); root.add(b); }
-    for (let i = 0; i < 8; i++) { const p = M.palm(r, 1); p.position.set(15.5 + r() * 3, 0, -24 + r() * 48); root.add(p); }
-    ring(24, 18, 40, (x, z) => { if (x > 13) return; const t = M.tree(r, 1.1, r() < 0.5 ? 'palm' : 'summer'); t.position.set(x, 0, z); root.add(t); });
+    for (let i = 0; i < 6; i++) { const b = M.boat(r); b.position.set(24 + r() * 30, 0, -30 + r() * 60); root.add(b); scenery.push(b); }
+    for (let i = 0; i < 8; i++) { const p = M.palm(r, 1); p.position.set(15.5 + r() * 3, 0, -24 + r() * 48); root.add(p); scenery.push(p); }
+    ring(24, 18, 40, (x) => x > 13 ? null : { obj: M.tree(r, 1.1, r() < 0.5 ? 'palm' : 'summer'), rad: 1.6 });
   } else if (T.backdrop === 'forest') {
-    ring(90, 17, 40, (x, z) => { const t = M.tree(r, 1 + r() * 0.6, r() < 0.65 ? 'autumn' : 'pine'); t.position.set(x, 0, z); root.add(t); });
+    ring(90, 17, 40, () => ({ obj: M.tree(r, 1 + r() * 0.6, r() < 0.65 ? 'autumn' : 'pine'), rad: 1.7 }));
   } else if (T.backdrop === 'mountains') {
-    ring(14, 38, 70, (x, z) => { const m = M.mountain(r, 14 + r() * 16, true); m.position.set(x, 0, z); root.add(m); });
-    ring(60, 17, 34, (x, z) => { const t = M.pine(r, 1 + r() * 0.5, true); t.position.set(x, 0, z); root.add(t); });
+    ring(14, 38, 70, () => { const m = M.mountain(r, 14 + r() * 16, true); return { obj: m, rad: m.userData.rad }; });
+    ring(60, 17, 34, () => ({ obj: M.pine(r, 1 + r() * 0.5, true), rad: 1.4 }));
   }
 }
 
@@ -343,4 +403,33 @@ function makeWeather(W, r) {
     if (W.kind === 'sparkle') points.material.opacity = 0.5 + Math.sin(time * 3) * 0.4;
   };
   return { points, update };
+}
+
+// R12 sightlines: the camera must see every bit of road at raccoon height, from the gate to the vault.
+// Any scenery between the camera and the road is hidden. Runs whenever the camera is fitted
+// (portrait and landscape look at the board from different sides). Returns what it hid.
+const _ray = new THREE.Raycaster(), _p = new THREE.Vector3(), _dir = new THREE.Vector3(), _sph = new THREE.Sphere(), _box = new THREE.Box3();
+function clearSightlines(camera, path, scenery) {
+  camera.updateMatrixWorld();
+  _ray.camera = camera;   // sprites need it to raycast
+  // positions are only refreshed when a frame renders; a just-built world hasn't rendered yet
+  if (scenery[0]) scenery[0].parent.updateMatrixWorld(true);
+  for (const o of scenery) o.visible = true;
+  const bounds = scenery.map(o => { _box.setFromObject(o); return _box.getBoundingSphere(new THREE.Sphere()); });
+  const cam = camera.position;
+  const hidden = new Set();
+  for (let s = 0; s <= path.length; s += 0.6) {
+    const p = path.at(Math.min(s, path.length));
+    for (const off of [-0.7, 0, 0.7]) for (const y of [0.3, 1.1]) {
+      _p.set(p.x + p.dz * off, y, p.z - p.dx * off);
+      _dir.subVectors(_p, cam); const far = _dir.length(); _dir.divideScalar(far);
+      _ray.set(cam, _dir); _ray.far = far - 0.2;
+      scenery.forEach((o, i) => {
+        if (hidden.has(o) || !_ray.ray.intersectsSphere(bounds[i])) return;
+        if (_ray.intersectObject(o, true).length) { hidden.add(o); }
+      });
+    }
+  }
+  for (const o of hidden) o.visible = false;
+  return hidden.size;
 }

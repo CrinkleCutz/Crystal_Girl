@@ -40,6 +40,18 @@ export class Path {
     out.dx = (bx - ax) / segLen; out.dz = (bz - az) / segLen;
     return out;
   }
+  // Closest point on the road to (x, z): { x, z, d }.
+  nearest(x, z) {
+    let best = null;
+    for (let i = 1; i < this.pts.length; i++) {
+      const [ax, az] = this.pts[i - 1], [bx, bz] = this.pts[i];
+      const dx = bx - ax, dz = bz - az;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      const qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(x - qx, z - qz);
+      if (!best || d < best.d) best = { x: qx, z: qz, d };
+    }
+    return best;
+  }
   distTo(x, z) {
     let d = Infinity;
     for (let i = 1; i < this.pts.length; i++) {

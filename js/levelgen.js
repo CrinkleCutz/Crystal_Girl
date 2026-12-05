@@ -21,6 +21,10 @@
 //  R10 Every pad has a partner within combo range (combos always possible).
 //  R11 ≥ 6 free "move spots" exist so the one-time pad moves are real choices;
 //      every move spot obeys R4–R6 too, so a moved pad is always useful.
+//  R12 Nothing hides the road (enforced in world.js, not here): scenery beyond the board keeps
+//      its whole footprint ≥ 2 units off the board (no mountain or hill leaning over the gate);
+//      and after the camera is fitted, any tree/building/prop between the camera and any bit
+//      of road (at raccoon height) is hidden. Re-run on every resize/rotation.
 
 import { Path, rng } from './util.js';
 import { PATH, PADS, PLOTS, VAULT_POS, COMBO_RANGE } from './config.js';

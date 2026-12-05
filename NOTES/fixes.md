@@ -76,3 +76,22 @@ Document solutions that worked, with reusable patterns and code examples.
 
 **Reusable Pattern**:
 - When a test tap "does nothing", check `document.elementFromPoint(x, y)` before suspecting game logic.
+
+### [FIX-004] Road sightlines: footprint rule + camera raycast pass
+**Date**: 2026-12-04
+**Related Error**: ERR-006, ERR-007
+**Component**: js/world.js
+
+**Problem**:
+- Scenery could hide parts of the road, including the gate where raccoons appear.
+
+**Solution**:
+- `buildBackdrop` rejects objects whose footprint radius + 2 reaches the board.
+- `clearSightlines(camera)` samples the road every 0.6 units, 3 lanes × 2 heights. It raycasts from the camera (bounding-sphere prefilter) and hides any scenery hit before the road. It runs from `fitCamera`, so rotating the phone re-checks.
+
+**Why It Works**:
+- It tests the exact thing the player sees, for whatever camera the device uses.
+
+**Reusable Pattern**:
+- Check visibility constraints against the real camera, not against a 2-D approximation.
+- Verified by scratchpad probe `sight.mjs`: 4 seasons × 8 maps × phone/desktop/tablet → 0 blocked road samples, 0 off-screen.

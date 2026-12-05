@@ -113,3 +113,43 @@ Track errors encountered during development, their root causes, and fixes applie
 - `pointer-events:none` on a parent is inherited, not enforced: any descendant rule that sets `auto` punches through. Hide interactive overlays from the descendants down.
 
 **Related**: FIX-003, DEC-010
+
+### [ERR-006] Winter mountains leaned over the start of the road
+**Date**: 2026-12-04
+**Component**: js/world.js (buildBackdrop)
+**Severity**: Medium
+**Status**: Fixed
+
+**Symptoms**:
+- Owner saw part of a mountain on top of the road at the city gate in a winter level, so raccoons vanished from view.
+
+**Root Cause**:
+- Backdrop placement only kept each object's *centre* off the board. Mountains have a base radius of up to 30, so a mountain centred just off the board still spread over it.
+
+**Fix Applied**:
+- Backdrop objects keep their whole footprint ≥ 2 units off the board; plus the sightline pass (R12) hides anything between the camera and the road.
+
+**Lesson Learned**:
+- Placement rules must use an object's footprint, never just its centre.
+
+**Related**: FIX-004, DEC-014
+
+### [ERR-007] Raycasts against a just-built world used stale positions
+**Date**: 2026-12-04
+**Component**: js/world.js clearSightlines, js/game.js restSpot
+**Severity**: Medium
+**Status**: Fixed
+
+**Symptoms**:
+- The road-visibility probe reported Petra's tower blocking the road in the middle of the city, nowhere near the tower.
+
+**Root Cause**:
+- three.js only refreshes `matrixWorld` when a frame renders. Raycasting straight after `loadLevel` saw every child at its parent's origin. The in-game sightline pass runs at exactly that moment.
+
+**Fix Applied**:
+- `root.updateMatrixWorld(true)` before any raycast against a fresh world.
+
+**Lesson Learned**:
+- Before raycasting objects added this frame, update their matrices.
+
+**Related**: FIX-004

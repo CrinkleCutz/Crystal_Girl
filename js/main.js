@@ -37,6 +37,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
 const game = new Game(renderer, scene, camera);
 window.__game = game; // handy for debugging from the console
 
+let mode = 'title';
 // ---------- Camera fitting ----------
 const PLAY = { minX: -12, maxX: 12, minZ: -18.5, maxZ: 19.5 };
 const center = new THREE.Vector3(0, 0, (PLAY.minZ + PLAY.maxZ) / 2);
@@ -66,6 +67,8 @@ function fitCamera() {
   }
   camDist = hi;
   placeCam(camDist);
+  // R12: hide any scenery that would block the camera's view of the road
+  if (mode === 'play') game.world.clearSightlines(camera);
 }
 function placeCam(d) {
   camera.position.copy(center).addScaledVector(camDir, d);
@@ -79,7 +82,6 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- Modes ----------
-let mode = 'title';
 function show(id, on) { $(id).classList.toggle('show', on); }
 const newSeed = () => 1 + Math.floor(Math.random() * 99999);
 // Start (or restart) a level. Same seed = same map.
@@ -196,8 +198,10 @@ function loop() {
   if (mode === 'play') game.ui.sky(hour, sky.look);
   // after sunset the lamps, lanterns and fairy lights come on
   const night = sky.night;
+  game.night = night;
   for (const n of game.world.nightLights) {
     if (n.lamp) { n.lamp.userData.glow.material.opacity = 0.15 + night * 0.75; n.lamp.userData.glow.scale.setScalar(1.2 + night * 1.6); }
+    else if (n.pool) n.pool.material.opacity = night * n.k;
     else n.mat.emissiveIntensity = 0.15 + night * n.on;
   }
   game.world.vaultGlow.intensity = (4 + game.vaultCount * 0.6) * (0.7 + night * 0.6);

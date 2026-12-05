@@ -625,6 +625,7 @@ export function mountain(r, h, snowy) {
     cap.position.y = h * 0.79; g.add(cap);
   }
   g.rotation.y = r() * 6;
+  g.userData.rad = rad;
   return g;
 }
 

@@ -252,3 +252,20 @@ Track architectural and implementation decisions with context and rationale.
 
 **Consequences**:
 - New game features need a line in `howto.js` (or come for free if they're in config lists).
+
+### [DEC-014] Night uses practical light; Crystal Girl keeps the garden clear
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner: nights too dark to see raccoons. Light the scene with street lamps and porch lights instead of brightening the whole night.
+- Owner: players tapped Crystal Girl when they meant to tap the garden.
+
+**Decision**:
+- Lamps every ~6 units along the whole road, alternating sides, placed before buildings so nothing crowds them. Each casts an additive warm pool of light (radius 3.6) centred toward the road. Houses near the road get a porch lantern and a pool on the side facing the road.
+- Raccoons inside a pool get lit. Each raccoon has its own copy of its fur materials, with emissive = its own colour × lamplight, so dark masks stay dark and the face stays readable. The global night level is unchanged, so night still looks like night.
+- Petra: a direct tap on a plot always beats her tap zone. After tending she waits ~1.4 s, then walks to a rest spot chosen on screen. Her whole body must cover no plot, not the vault, and not the HUD; she must not stand behind scenery and must stay near the garden. The spot is recomputed when the camera changes (portrait and landscape view the garden from different sides).
+
+**Consequences**:
+- Night pools are transparent quads: cheap, no extra real lights or shader cost.
+- Probe `petra.mjs`: 20/20 plot taps reach the plot on phone and desktop after she rests.
