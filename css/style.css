@@ -166,3 +166,26 @@ body.has-update #pauseBtn::after{content:"";position:absolute;top:-2px;right:-2p
 .combos{display:flex;flex-direction:column;gap:4px;margin:0 4px 8px;font-size:12.5px;line-height:1.3}
 .combos span{opacity:.75}
 .combos .on{opacity:1;color:var(--c);font-weight:800}
+
+/* ---------- Seasons (DEC-012) ---------- */
+#levelCards{display:flex;flex-direction:column;gap:10px;width:min(94vw,520px);max-height:70vh;overflow:auto}
+.lvl{display:flex;align-items:center;gap:12px;text-align:left;border-radius:18px;padding:12px 14px;border:2px solid rgba(255,255,255,.2);
+  color:#2a2238;font-family:"Nunito";cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.lvl:disabled{filter:grayscale(.8) brightness(.7);cursor:default}
+.lvl-spring{background:linear-gradient(135deg,#fff0f6,#ffc4dc 60%,#c8f0a0)}
+.lvl-summer{background:linear-gradient(135deg,#fffbe0,#ffd34a 55%,#5fc8e8)}
+.lvl-autumn{background:linear-gradient(135deg,#fff0dc,#f0a63a 55%,#b8462a)}
+.lvl-winter{background:linear-gradient(135deg,#ffffff,#cfe8ff 55%,#8a9ab8)}
+.lvl-icon{font-size:34px;flex:0 0 44px;text-align:center}
+.lvl-text{flex:1;display:flex;flex-direction:column}
+.lvl-text b{font-family:"Lilita One";font-weight:400;font-size:21px;letter-spacing:.3px}
+.lvl-text small{font-weight:900;font-size:12px;opacity:.7}
+.lvl-text span{font-size:13px;font-weight:700;line-height:1.25;margin-top:2px}
+.lvl-stars{color:#b8860b;font-size:18px;letter-spacing:1px}
+.mapinfo{font-weight:800;opacity:.85;margin:0 0 14px}
+#skyDial{position:absolute;right:8px;top:calc(56px + var(--safe-t));width:66px;height:40px;border-radius:40px 40px 10px 10px;overflow:hidden;
+  border:2px solid rgba(255,255,255,.25);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#skyDial .orb{position:absolute;font-style:normal;font-size:16px;line-height:1;transform:translate(-50%,-50%);transition:left 1s linear,top 1s linear}
+#skyDial span{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:8.5px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;
+  color:#fff;text-shadow:0 1px 2px #000}
+#toast{z-index:2}

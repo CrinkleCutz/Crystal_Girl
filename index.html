@@ -34,6 +34,12 @@
 </div>
 
 
+<div id="levels" class="screen dim">
+  <h2>Choose a season</h2>
+  <div id="levelCards"></div>
+  <button class="link-btn" id="levelsBack">Back</button>
+</div>
+
 <div id="hud">
   <div class="topbar">
     <div class="pill" title="Shards in your vault"><span class="gem g-pink"></span><b id="hShards">20</b></div>
@@ -45,6 +51,7 @@
     <button class="icon-btn" id="muteBtn" aria-label="Sound">♪</button>
     <button class="icon-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
   </div>
+  <div id="skyDial" aria-label="Time of day"></div>
   <div id="banner"></div>
   <div id="toast"></div>
   <button id="intel" aria-label="Heist intel: who's coming next"></button>
@@ -60,9 +67,11 @@
 
 <div id="pause" class="screen dim">
   <h2>Paused</h2>
+  <p id="pauseInfo" class="mapinfo"></p>
   <button class="big-btn" id="resumeBtn">Resume</button>
-  <button class="link-btn" id="restartBtn">Restart</button>
-  <button class="link-btn" id="quitBtn">Back to title</button>
+  <button class="link-btn" id="restartBtn">Restart this map</button>
+  <button class="link-btn" id="newMapBtn">Try a new map</button>
+  <button class="link-btn" id="quitBtn">Choose a season</button>
   <button class="update-btn" data-update>✨ Update now <small>(restarts this run)</small></button>
 </div>
 
@@ -70,8 +79,10 @@
   <h2 id="endTitle"></h2>
   <div id="endStars"></div>
   <p id="endText"></p>
-  <button class="big-btn" id="againBtn">Play again</button>
-  <button class="link-btn" id="endQuitBtn">Back to title</button>
+  <button class="big-btn" id="nextBtn">Next season ▶</button>
+  <button class="link-btn" id="againBtn">Play again</button>
+  <button class="link-btn" id="endNewMapBtn">Try a new map</button>
+  <button class="link-btn" id="endQuitBtn">Choose a season</button>
   <button class="update-btn" data-update>✨ New version — tap to update</button>
 </div>
 

@@ -3,6 +3,9 @@ import { loadManifest } from './textures.js';
 import { Game } from './game.js';
 import { initAudio, setMuted, isMuted, startMusic, stopMusic, sfx } from './audio.js';
 import { watchForUpdates, applyUpdate } from './update.js';
+import { Sky } from './sky.js';
+import { LEVELS } from './levels.js';
+import { isUnlocked } from './progress.js';
 
 const canvas = document.getElementById('c');
 const $ = (id) => document.getElementById(id);
@@ -25,31 +28,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 await loadManifest();
 
-// ---------- Scene: Crystal City at golden hour ----------
+// ---------- Scene + day/night sky ----------
 const scene = new THREE.Scene();
-const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256;
-{
-  const g = sky.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#2b2d5c'); gr.addColorStop(0.45, '#7b6bb0'); gr.addColorStop(0.75, '#f0a98a'); gr.addColorStop(1, '#ffd9a0');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-}
-const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
-scene.background = skyTex;
-scene.fog = new THREE.Fog('#9a86b8', 50, 130);
-
-const hemi = new THREE.HemisphereLight('#cfe6ff', '#4a3550', 1.1);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight('#ffc89a', 2.4);
-sun.position.set(-14, 22, 10);
-sun.castShadow = true;
-sun.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 24, bottom: -24, near: 1, far: 70 });
-sun.shadow.bias = -0.0008;
-scene.add(sun);
-const fill = new THREE.DirectionalLight('#9ab8ff', 0.5);
-fill.position.set(12, 8, -10);
-scene.add(fill);
+const sky = new Sky(scene, lowPower);
 
 const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
 const game = new Game(renderer, scene, camera);
@@ -99,23 +80,32 @@ resize();
 // ---------- Modes ----------
 let mode = 'title';
 function show(id, on) { $(id).classList.toggle('show', on); }
-function startGame() {
+const newSeed = () => 1 + Math.floor(Math.random() * 99999);
+// Start (or restart) a level. Same seed = same map.
+function startLevel(levelIdx, seed) {
   initAudio();
   sfx.click();
   mode = 'play';
-  show('title', false); show('end', false); show('pause', false);
+  show('title', false); show('end', false); show('pause', false); show('levels', false);
   $('hud').classList.add('show');
-  game.reset();
+  game.loadLevel(levelIdx, seed);
+  game.speed = 1; $('speedBtn').textContent = '1×';
+  $('pauseInfo').textContent = `${LEVELS[levelIdx].icon} ${LEVELS[levelIdx].name} · Map #${seed}`;
   fitCamera();
   startMusic(false);
 }
-function toTitle() {
-  mode = 'title';
-  game.reset();
-  game.over = true;
-  show('pause', false); show('end', false); show('title', true);
+function toLevels() {
+  initAudio();
+  sfx.click();
+  if (mode === 'play') { mode = 'title'; game.reset(true); game.over = true; stopMusic(); }
+  show('pause', false); show('end', false); show('title', false);
   $('hud').classList.remove('show');
-  stopMusic();
+  game.ui.renderLevels(isUnlocked, i => startLevel(i, newSeed()));
+  show('levels', true);
+}
+function toTitle() {
+  show('levels', false);
+  show('title', true);
 }
 function setPaused(p) {
   if (mode !== 'play' || game.over) return;
@@ -123,11 +113,15 @@ function setPaused(p) {
   show('pause', p);
 }
 
-$('playBtn').onclick = startGame;
-$('againBtn').onclick = startGame;
-$('restartBtn').onclick = startGame;
-$('quitBtn').onclick = toTitle;
-$('endQuitBtn').onclick = toTitle;
+$('playBtn').onclick = toLevels;
+$('levelsBack').onclick = toTitle;
+$('againBtn').onclick = () => startLevel(game.levelIdx, game.seed);
+$('restartBtn').onclick = () => startLevel(game.levelIdx, game.seed);
+$('newMapBtn').onclick = () => startLevel(game.levelIdx, newSeed());
+$('endNewMapBtn').onclick = () => startLevel(game.levelIdx, newSeed());
+$('nextBtn').onclick = () => startLevel(Math.min(LEVELS.length - 1, game.levelIdx + 1), newSeed());
+$('quitBtn').onclick = toLevels;
+$('endQuitBtn').onclick = toLevels;
 $('howBtn').onclick = () => show('how', true);
 $('howClose').onclick = () => show('how', false);
 // Tapping the dimmed area around a pop-up closes it.
@@ -180,30 +174,31 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
-let nightK = 0;
-const DUSK = new THREE.Color('#ffc89a'), MOON = new THREE.Color('#8fa6ff');
-const FOG_DUSK = new THREE.Color('#9a86b8'), FOG_NIGHT = new THREE.Color('#2c2f5a');
 let titleT = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   const time = clock.elapsedTime;
+  let dayP;
   if (mode === 'title') {
     titleT += dt;
     const a = titleT * 0.06;
     camera.position.set(Math.sin(a) * 30, 17, Math.cos(a) * 30 - 2);
     camera.lookAt(0, 0, -2);
+    dayP = 0.55 + Math.sin(titleT * 0.05) * 0.1;   // golden afternoon behind the title
   } else {
     game.update(dt);
     game.ui.frame(dt);
+    dayP = game.dayP;
   }
-  // Dusk deepens into night as the waves go on; crystals carry the light.
-  const target = mode === 'title' ? 0.15 : game.night;
-  nightK += (target - nightK) * Math.min(1, dt * 0.6);
-  hemi.intensity = 1.1 - nightK * 0.55;
-  sun.intensity = 2.4 - nightK * 1.5;
-  sun.color.copy(DUSK).lerp(MOON, nightK);
-  scene.fog.color.copy(FOG_DUSK).lerp(FOG_NIGHT, nightK);
-  renderer.toneMappingExposure = 1.05 - nightK * 0.15;
+  const hour = sky.set(dayP, renderer);
+  if (mode === 'play') game.ui.sky(hour, sky.look);
+  // after sunset the lamps, lanterns and fairy lights come on
+  const night = sky.night;
+  for (const n of game.world.nightLights) {
+    if (n.lamp) { n.lamp.userData.glow.material.opacity = 0.15 + night * 0.75; n.lamp.userData.glow.scale.setScalar(1.2 + night * 1.6); }
+    else n.mat.emissiveIntensity = 0.15 + night * n.on;
+  }
+  game.world.vaultGlow.intensity = (4 + game.vaultCount * 0.6) * (0.7 + night * 0.6);
   game.animate(dt, time);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);

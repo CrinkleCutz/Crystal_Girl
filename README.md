@@ -6,15 +6,19 @@ Fifteen-year-old Petra Lampros can grow living crystal from almost nothing. As C
 
 A browser 3D tower-defense game where you **grow** your towers: plant crystal seeds in the secret garden, harvest them, set them along the road, and grow them bigger. Works on phones (tap everything) and desktop.
 
+## Seasons
+Four levels, one day each (morning → midnight), 11 waves + a boss wave: 🌸 Blossom Village (spring, easiest) → ☀️ Sunny Bay City (summer) → 🍂 Pumpkin Hollow (autumn) → ❄️ Frostpeak (winter, hardest). Every map is generated from a seed and checked against fairness rules (see `js/levelgen.js`); Pause shows the map number, and you can replay the same map or try a new one. Win a season to unlock the next. Add `?unlock=all` to the URL to open every season.
+
 ## How to play
 1. Tap a garden plot → pick a seed (costs ✦ glimmer).
 2. Seeds grow by themselves; tap a sprout to hum to it and speed it up.
 3. Tap a ripe crystal to harvest it into your satchel.
 4. Tap it in the satchel, then tap a stone pad by the road.
-5. Tap a placed crystal to **Grow** it (★★★) or **Uproot & move** it.
-6. **Crystal Girl**: tap her for her powers (Freeze Bomb, Garden Song, Crystal Rush). She flies out to grab shards that thieves drop.
+5. Tap a placed crystal to **Grow** it (★★★) or **Uproot** it. Crystals next to each other can form **combos**: pads glow gold where the one you're holding would make one.
+6. Before wave 1 you can **move each stone pad once**: tap an empty pad → Move → tap a glowing spot.
+7. **Crystal Girl**: tap her for her powers (Freeze Bomb, Garden Song, Crystal Rush). She flies out to grab shards that thieves drop.
 
-Thieves grab shards from the vault and run back to the city gate. Knock one out and its shard rolls home. Every shard that escapes makes the gang tougher. Survive 12 waves.
+Thieves grab shards from the vault and run back to the city gate. Knock one out and Crystal Girl flies over to bring its shard home. Some thieves split into smaller ones when knocked out. The "Next heist" strip shows who's coming. Every shard that escapes makes the gang tougher. Survive 12 waves.
 
 Desktop keys: `Space` send wave · `B` freeze bomb · `1–4` satchel · `P`/`Esc` pause.
 

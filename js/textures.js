@@ -144,6 +144,71 @@ const painters = {
     }
     return c;
   },
+  snow() {
+    const [c, g] = mk(256);
+    const r = rng(21);
+    g.fillStyle = '#eef3fb'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = r() < 0.5 ? `rgba(170,190,225,${0.1 + r() * 0.2})` : `rgba(255,255,255,${0.5 + r() * 0.5})`;
+      g.beginPath(); g.arc(r() * 256, r() * 256, 1 + r() * 3, 0, 7); g.fill();
+    }
+    return c;
+  },
+  leafy() {
+    const [c, g] = mk(256);
+    const r = rng(23);
+    g.fillStyle = '#8a8a44'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1800; i++) {
+      g.fillStyle = hsl(50 + r() * 40, 30 + r() * 20, 30 + r() * 18);
+      g.fillRect(r() * 256, r() * 256, 2, 3 + r() * 4);
+    }
+    for (let i = 0; i < 220; i++) {
+      g.fillStyle = hsl(10 + r() * 35, 70 + r() * 20, 42 + r() * 15);
+      g.save(); g.translate(r() * 256, r() * 256); g.rotate(r() * 6);
+      g.beginPath(); g.ellipse(0, 0, 4 + r() * 3, 2 + r() * 1.5, 0, 0, 7); g.fill(); g.restore();
+    }
+    return c;
+  },
+  asphalt() {
+    const [c, g] = mk(256);
+    const r = rng(25);
+    g.fillStyle = '#5c5f6e'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.12})`;
+      g.fillRect(r() * 256, r() * 256, 2, 2);
+    }
+    g.fillStyle = '#f4e9c8';
+    for (let y = 16; y < 256; y += 64) g.fillRect(122, y, 12, 34);
+    return c;
+  },
+  glass() {
+    const [c, g] = mk(256);
+    const r = rng(27);
+    g.fillStyle = '#e8eef4'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const lit = r() < 0.35;
+      const gr = g.createLinearGradient(0, y * 64, 0, y * 64 + 52);
+      gr.addColorStop(0, lit ? '#ffe7a8' : '#9ccbe8'); gr.addColorStop(1, lit ? '#ffc870' : '#5a8fc0');
+      g.fillStyle = gr; g.fillRect(x * 64 + 6, y * 64 + 8, 52, 46);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x * 64 + 10, y * 64 + 12, 10, 38);
+    }
+    return c;
+  },
+  wood() {
+    const [c, g] = mk(256);
+    const r = rng(29);
+    g.fillStyle = '#8a5a3a'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) {
+      g.fillStyle = hsl(22 + r() * 8, 40 + r() * 10, 30 + r() * 10); g.fillRect(0, y + 1, 256, 14);
+      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y + 14, 256, 2);
+    }
+    for (const [x, y] of [[44, 60], [150, 60], [44, 166], [150, 166]]) {
+      g.fillStyle = '#3a2418'; g.fillRect(x - 5, y - 5, 72, 66);
+      g.fillStyle = r() < 0.75 ? '#ffd27a' : '#2c3a4a'; g.fillRect(x, y, 62, 56);
+      g.fillStyle = '#3a2418'; g.fillRect(x + 29, y, 4, 56); g.fillRect(x, y + 26, 62, 4);
+    }
+    return c;
+  },
   glow() {
     const [c, g] = mk(64);
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);

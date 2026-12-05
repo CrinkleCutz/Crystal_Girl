@@ -210,3 +210,29 @@ Track architectural and implementation decisions with context and rationale.
 
 **Consequences**:
 - Pad layouts need pairs within 6.2 of each other or combos are impossible: a rule for the level generator.
+
+### [DEC-012] Four seasons, procedurally generated maps with fairness rules, day/night cycle
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner asked for levels of 11 regular + 1 boss wave, each in a theme (spring village, summer city, autumn forest town, winter mountain village), a day/night cycle per level (morning before wave 1 → middle of the night at the boss), procedural layouts, one-time pad repositioning before wave 1, and asked whether procedural generation is a good idea for tower defense.
+- The request said "five levels" but listed four themes and marked Level 4 "hardest". Built four; a fifth is one entry in `js/levels.js` (+ a theme).
+
+**Assessment: is procedural generation right for TD?**
+- Classic TD mostly uses hand-made maps because mastery comes from learning a map; roguelike TDs generate them for replay value. The real risk is the one the owner named: an unfair or unwinnable layout.
+- Approach: generate, but only accept maps that pass written rules (R1–R11 in `js/levelgen.js`), fall back to the hand-made map if 40 attempts fail, and make every map replayable by seed ("Restart this map" / "Try a new map", map number shown in Pause). Strategy that carries across maps lives in the crystals, combos and powers, not the road shape.
+- Evidence: 800 seeds (200 per level) → 0 fallbacks, avg 4 attempts, ~20 ms/map; every accepted map re-validates; same seed → identical map. Balance bot on generated maps: strong bot wins all four seasons (2 maps each, 3 in winter) keeping 20/20; weak bot (≤6 towers, no upgrades/powers) wins spring (14 kept) and summer (10–11), loses autumn (0–1) and winter (dies at wave 9–10).
+
+**Decision**:
+- `js/levels.js`: 4 levels (road length band, pad count 14/13/13/12, start glimmer, HP multiplier 1.0/1.25/1.6/2.1, favourite thief) and `makeWaves()` — one shared 11-wave script scaled per level + a per-level boss wave (bosses only in wave 12 now).
+- `js/levelgen.js`: road = gate on the bottom edge → 1–3 serpentine runs → garden arch → vault; pads chosen from rule-passing candidates (vault defence first, then early defence, then spread). Leftover candidates become "move spots".
+- Rules: R1 length band · R2 road never within 5.2 of itself · R3 on board, clear of garden plots/tower · R4 pads 2.35–3.3 from the road centre · R5 every pad covers ≥ 6 units of road · R6 no overlaps, inside the tappable area · R7 ≥ 2 pads on the first third · R8 ≥ 3 pads on the last quarter · R9 ≥ 75% of the road covered · R10 every pad has a combo partner · R11 ≥ 6 move spots, each obeying R4–R6.
+- `js/themes.js` + new models/textures: spring (meadow, cottages, blossom trees, sheep, petals), summer (asphalt roads, modern blocks with rooftop pools, palms, fountain, umbrellas, beach + sea backdrop), autumn (leafy ground, timber cottages, autumn trees, jack-o'-lanterns that light at night, hay, scarecrow, falling leaves), winter (snow, chalets with snowy roofs, snowy pines, snowmen, candy canes, skis, frozen pond, Christmas tree with lights, mountain backdrop, snowfall).
+- `js/sky.js`: hour = 7 + 17 × progress (progress = waves started / 12, eased). Sun arcs 6:00–19:30, moon from 19:00; one shadow-casting light crossfades sun → moon; sky gradient, fog, exposure from keyframes; lamps/lanterns/fairy lights ramp up after ~18:00. HUD sky dial (top right) shows the sun or moon travelling across a small sky with a word (Morning … Night).
+- Pad moves: before wave 1, tap an empty pad (or Move in a tower's menu) → glowing spots appear → tap one. Each pad once; the old place becomes a spot. Wave 1 ends the window.
+- Seasons screen after Play; winning unlocks the next (localStorage `cg_progress`, best stars per season). `?unlock=all` opens every season for previewing.
+
+**Consequences**:
+- `C.WAVES`/`C.PATH`/`C.PADS` are no longer the source of truth (kept as the fallback map). Restarting rebuilds the world from the seed (pad moves reset).
+- Strong-bot results mean a perfect player never loses a shard even in winter; difficulty is tuned for real players (weak bot curve), revisit after real playtests.

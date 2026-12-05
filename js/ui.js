@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import * as C from './config.js';
 import { sfx } from './audio.js';
+import { record, bestStars } from './progress.js';
+import { LEVELS } from './levels.js';
+import { timeWord } from './sky.js';
 
 const $ = (id) => document.getElementById(id);
 const _p = new THREE.Vector3();
@@ -35,7 +38,7 @@ export class UI {
     $('hShards').textContent = g.vaultCount;
     $('hGlim').textContent = g.glimmer;
     $('hWave').textContent = Math.max(0, g.waveIdx + 1);
-    $('hWaves').textContent = C.WAVES.length;
+    $('hWaves').textContent = g.waves.length;
     const emb = Math.round((g.emboldened - 1) * 100);
     $('hEmb').innerHTML = `<span class="wlabel">Gang </span>+${emb}%`;
     $('hEmb').classList.toggle('on', emb > 0);
@@ -56,7 +59,7 @@ export class UI {
   tick() {
     const g = this.g;
     const waveBtn = $('waveBtn');
-    const last = g.waveIdx >= C.WAVES.length - 1;
+    const last = g.waveIdx >= g.waves.length - 1;
     waveBtn.disabled = g.waveActive || last || g.over;
     if (g.waveActive) { $('waveLabel').textContent = 'Incoming!'; $('waveTimer').textContent = `${g.thieves.length + g.spawnQueue.length} thieves`; }
     else if (last) { $('waveLabel').textContent = 'Final wave'; $('waveTimer').textContent = ''; }
@@ -66,7 +69,7 @@ export class UI {
     }
     $('hGlim').textContent = g.glimmer;
     // Heist intel: who's coming next (shown between waves)
-    const next = !g.waveActive && !g.over ? C.WAVES[g.waveIdx + 1] : null;
+    const next = !g.waveActive && !g.over ? g.waves[g.waveIdx + 1] : null;
     const ik = next ? `${g.waveIdx}` : '';
     if (ik !== this.intelKey) {
       this.intelKey = ik;
@@ -87,12 +90,13 @@ export class UI {
   sheetKey() {
     const g = this.g;
     if (this.sheetKind === 'seeds') {
-      return Object.entries(C.SEEDS).map(([k, s]) => `${g.glimmer >= s.cost ? 1 : 0}${s.unlock && g.waveIdx + 1 < s.unlock ? 'L' : ''}`).join('') + (g.world.plots[this.plotIndex].seed ? 'X' : '');
+      return Object.entries(C.SEEDS).map(([k, s]) => `${g.glimmer >= s.cost ? 1 : 0}${g.seedLocked(k) ? 'L' : ''}`).join('') + (g.world.plots[this.plotIndex].seed ? 'X' : '');
     }
     if (this.sheetKind === 'tower') {
       const tw = this.tower;
-      return `${tw.level}|${tw.level < 3 && g.glimmer >= C.UPGRADE_COST(tw.seed, tw.level)}|${g.satchel.includes(null)}|${g.towers.includes(tw)}|${[...(tw.combos || [])].join()}`;
+      return `${g.canMovePads && !g.world.pads[tw.pad].moved}|${tw.level}|${tw.level < 3 && g.glimmer >= C.UPGRADE_COST(tw.seed, tw.level)}|${g.satchel.includes(null)}|${g.towers.includes(tw)}|${[...(tw.combos || [])].join()}`;
     }
+    if (this.sheetKind === 'pad') { const p = g.world.pads[this.padIndex]; return `${p.moved}|${g.canMovePads}|${!!p.tower}|${g.satchel.some(Boolean)}`; }
     if (this.sheetKind === 'intel') return `${g.waveIdx}|${g.waveActive}`;
     if (this.sheetKind === 'petra') {
       return Object.keys(C.ABILITIES).map(k => g.abilityLocked(k) ? 'L' : Math.ceil(g.cd[k])).join('|');
@@ -106,6 +110,7 @@ export class UI {
     else if (this.sheetKind === 'tower') this.renderTower();
     else if (this.sheetKind === 'petra') this.renderPetra();
     else if (this.sheetKind === 'intel') this.renderIntel();
+    else if (this.sheetKind === 'pad') this.renderPad();
   }
 
   // [type, count] for a wave, biggest groups first
@@ -116,7 +121,7 @@ export class UI {
   }
 
   renderIntel() {
-    const g = this.g, w = C.WAVES[g.waveIdx + 1];
+    const g = this.g, w = g.waves[g.waveIdx + 1];
     if (!w || g.waveActive) return this.closeSheet();
     const cards = this.lineup(w).map(([type, n]) => {
       const d = C.THIEVES[type];
@@ -134,6 +139,26 @@ export class UI {
     this.renderSheet();
     $('sheet').classList.add('show');
     sfx.click();
+  }
+
+  // HUD sky dial: the sun (or moon) travels across a little sky.
+  sky(hour, look) {
+    const el = $('skyDial');
+    const day = hour < 19.2;
+    const t = day ? (hour - 6) / 13.5 : (hour - 19) / 11;     // 0 rising → 1 setting
+    const a = Math.PI * (1 - Math.min(1, Math.max(0, t)));
+    const x = 50 + Math.cos(a) * 38, y = 92 - Math.sin(a) * 70;
+    if (!this.skyBuilt) {
+      el.innerHTML = '<i class="orb"></i><span></span>';
+      this.skyBuilt = true;
+    }
+    el.style.background = `linear-gradient(180deg, ${look.top}, ${look.mid} 60%, ${look.bot})`;
+    const orb = el.firstChild;
+    orb.textContent = day ? '☀️' : '🌙';
+    orb.style.left = x + '%'; orb.style.top = y + '%';
+    const word = timeWord(hour);
+    if (el.lastChild.textContent !== word) el.lastChild.textContent = word;
+    el.title = word;
   }
 
   frame(dt) {
@@ -177,7 +202,7 @@ export class UI {
     if (this.g.world.plots[this.plotIndex].seed) return this.closeSheet();
     const g = this.g;
     const cards = Object.entries(C.SEEDS).map(([k, s]) => {
-      const locked = s.unlock && g.waveIdx + 1 < s.unlock;
+      const locked = g.seedLocked(k);
       const poor = g.glimmer < s.cost;
       return `<button class="seed" data-seed="${k}" ${locked || poor ? 'disabled' : ''} style="--c:${s.color};--c2:${s.glow}">
         <div class="crys"></div><div><b>${s.short}</b><span>${locked ? `Unlocks at wave ${s.unlock}` : s.desc}</span>
@@ -202,11 +227,13 @@ export class UI {
       ${this.comboInfo(tw)}
       <div class="tower-actions">
         <button class="btn-grow" id="growBtn" ${max || g.glimmer < cost ? 'disabled' : ''}>${max ? 'Fully grown' : `Grow ✦${cost}`}</button>
-        <button class="btn-uproot" id="uprootBtn">Uproot &amp; move</button>
-      </div>`;
+        <button class="btn-uproot" id="uprootBtn">Uproot</button>
+      </div>
+      ${g.canMovePads && !g.world.pads[tw.pad].moved ? '<div class="tower-actions"><button class="btn-uproot" id="padMoveBtn">Move this pad (once, before wave 1)</button></div>' : ''}`;
     $('sheetX').onclick = () => this.closeSheet();
     $('growBtn').onclick = () => g.growTower(tw);
     $('uprootBtn').onclick = () => g.uproot(tw);
+    if ($('padMoveBtn')) $('padMoveBtn').onclick = () => g.startMove(tw.pad);
   }
 
   comboInfo(tw) {
@@ -215,6 +242,19 @@ export class UI {
       .map(c => `${C.SEEDS[c.a === tw.seed ? c.b : c.a].short} (${c.name})`);
     return `<div class="combos">${active.map(c => `<span class="on" style="--c:${c.color}">✦ ${c.name}: ${c.desc}</span>`).join('')}
       ${partners.length ? `<span>Combo idea: place next to ${partners.join(' or ')}.</span>` : ''}</div>`;
+  }
+
+  openPad(i) { this.padIndex = i; this.showSheet('pad'); }
+  renderPad() {
+    const g = this.g, p = g.world.pads[this.padIndex];
+    if (p.tower || !g.canMovePads) return this.closeSheet();
+    const hint = g.satchel.some(Boolean) ? 'To put a crystal here, tap it in your satchel first.' : 'Grow a crystal in the garden, then set it down here.';
+    $('sheet').innerHTML = `<h3>Stone pad <button aria-label="Close" id="sheetX">✕</button></h3>
+      <p class="tdesc">${hint}</p>
+      <p class="tdesc">Before wave 1 you can move each pad once, to a better spot by the road.</p>
+      <div class="tower-actions"><button class="btn-grow" id="moveBtn" ${p.moved ? 'disabled' : ''}>${p.moved ? 'Already moved' : 'Move this pad'}</button></div>`;
+    $('sheetX').onclick = () => this.closeSheet();
+    $('moveBtn').onclick = () => g.startMove(this.padIndex);
   }
 
   openPetra() { this.showSheet('petra'); }
@@ -238,16 +278,31 @@ export class UI {
   }
 
   showEnd(won, left, lost) {
-    $('endTitle').textContent = won ? 'Crystal City is safe!' : 'The vault is empty…';
+    const g = this.g, L = LEVELS[g.levelIdx];
+    const last = g.levelIdx === LEVELS.length - 1;
+    $('endTitle').textContent = won ? (last ? 'Every season is safe!' : `${L.name} is safe!`) : 'The vault is empty…';
     const stars = won ? (left >= C.TOTAL_SHARDS - 2 ? 3 : left >= C.TOTAL_SHARDS / 2 ? 2 : 1) : 0;
     $('endStars').textContent = won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';
     $('endText').textContent = won
-      ? `Petra kept ${left} of ${C.TOTAL_SHARDS} shards. The Bandit Raccoons slink back to their bins, empty-pawed${lost ? ` (mostly — they got away with ${lost})` : ''}.`
+      ? `Petra kept ${left} of ${C.TOTAL_SHARDS} shards. The Bandit Raccoons slink back to their bins, empty-pawed${lost ? ` (mostly: they got away with ${lost})` : ''}.` +
+        (last ? ' Crystal City sleeps soundly, all year round.' : ` Next stop: ${LEVELS[g.levelIdx + 1].name}.`)
       : `The Bandit Raccoons got away with every shard. Somewhere across town, a very smug raccoon is wearing your crystals as a crown.`;
-    try {
-      const best = +localStorage.getItem('cg_best') || 0;
-      if (won && left > best) localStorage.setItem('cg_best', left);
-    } catch { /* private mode */ }
+    record(g.levelIdx, won, stars);
+    $('nextBtn').style.display = won && !last ? '' : 'none';
+    $('againBtn').textContent = won ? 'Replay this map' : 'Try again';
     setTimeout(() => $('end').classList.add('show'), 900);
+  }
+
+  // Season picker
+  renderLevels(isUnlocked, onPick) {
+    $('levelCards').innerHTML = LEVELS.map((L, i) => {
+      const open = isUnlocked(i), best = bestStars(i);
+      return `<button class="lvl lvl-${L.id}" data-i="${i}" ${open ? '' : 'disabled'}>
+        <span class="lvl-icon">${open ? L.icon : '🔒'}</span>
+        <span class="lvl-text"><b>${i + 1}. ${L.name}</b><small>${L.season} · ${'●'.repeat(i + 1)}${'○'.repeat(LEVELS.length - 1 - i)}</small>
+        <span>${open ? L.blurb : 'Win the season before to unlock.'}</span></span>
+        <span class="lvl-stars">${best ? '★'.repeat(best) + '☆'.repeat(3 - best) : ''}</span></button>`;
+    }).join('');
+    $('levelCards').querySelectorAll('.lvl').forEach(b => (b.onclick = () => onPick(+b.dataset.i)));
   }
 }

@@ -30,6 +30,11 @@ const PROMPTS = {
   roof: 'Overlapping rounded slate roof shingles in pale grey-lilac (will be tinted in game).',
   facade: 'Cream plaster townhouse wall with two rows of two warmly lit square windows with wooden frames and terracotta sills.',
   soil: 'Dark rich garden soil in tilled furrows with tiny pebbles.',
+  snow: 'Fresh soft snow with gentle blue shadows and sparkles.',
+  leafy: 'Autumn meadow grass covered in fallen orange, red and golden leaves.',
+  asphalt: 'Clean dark grey asphalt road with a dashed cream centre line running vertically.',
+  glass: 'Modern building facade: grid of four by four glass windows, some warmly lit, pale frames.',
+  wood: 'Horizontal wooden chalet planks in warm brown with four small warmly lit square windows.',
 };
 
 const args = process.argv.slice(2);

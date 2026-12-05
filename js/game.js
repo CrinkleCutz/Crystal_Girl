@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import * as C from './config.js';
-import { buildWorld, BOUNDS } from './world.js';
+import { buildWorld } from './world.js';
+import { generateLayout } from './levelgen.js';
+import { LEVELS, makeWaves } from './levels.js';
 import * as M from './models.js';
 import { tex } from './textures.js';
 import { sfx, startMusic } from './audio.js';
@@ -14,8 +16,7 @@ const pickOne = (a) => a[(Math.random() * a.length) | 0];
 export class Game {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
-    this.world = buildWorld(scene);
-    this.path = this.world.path;
+    this.world = null;
     this.fx = new FX(scene);
     this.ui = new UI(this);
     this.petra = M.petra();
@@ -43,10 +44,26 @@ export class Game {
     scene.add(this.aimRing);
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.loadLevel(0, 1);
+  }
+
+  // Build (or rebuild) a level's map from its seed. Same seed → same map.
+  loadLevel(levelIdx, seed) {
+    if (this.world) {
+      this.reset(true);
+      this.scene.remove(this.world.root);
+      this.world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    }
+    this.levelIdx = levelIdx; this.seed = seed;
+    this.level = LEVELS[levelIdx];
+    this.layout = generateLayout(levelIdx, seed);
+    this.world = buildWorld(this.scene, this.layout, this.level.id);
+    this.path = this.world.path;
+    this.waves = makeWaves(levelIdx);
     this.reset();
   }
 
-  reset() {
+  reset(quiet = false) {
     for (const t of this.thieves ?? []) this.scene.remove(t.mesh);
     for (const s of this.loose ?? []) this.scene.remove(s.mesh);
     for (const c of [...(this.petraBag?.children ?? [])]) this.petraBag.remove(c);
@@ -59,7 +76,10 @@ export class Game {
     this.fx.clear();
     this.thieves = []; this.loose = []; this.towers = []; this.shots = [];
     this.vaultCount = C.TOTAL_SHARDS; this.lost = 0;
-    this.glimmer = C.START_GLIMMER;
+    this.glimmer = this.level.startGlimmer;
+    this.movingPad = null;
+    this.dayP = 0;
+    for (const sp of this.world.spots) sp.mesh.visible = false;
     this.satchel = new Array(C.SATCHEL_SIZE).fill(null);
     this.selected = -1;
     this.waveIdx = -1; this.spawnQueue = []; this.waveActive = false;
@@ -75,12 +95,15 @@ export class Game {
     this.over = false; this.paused = false;
     this.tutorial = 0;
     this.focusTower = null;
+    if (quiet) return;
     this.updateVault();
     this.ui.refresh();
-    this.ui.toast('Tap a garden plot to plant your first crystal seed.', 6);
+    this.ui.toast(this.levelIdx === 0 ? 'Tap a garden plot to plant your first crystal seed.' : 'Before wave 1, you can move each stone pad once: tap a pad!', 6);
   }
 
-  get night() { return Math.max(0, this.waveIdx + (this.waveActive ? 1 : 0.5)) / C.WAVES.length; }
+  // How far through the level's day we are: morning before wave 1 → midnight at the boss wave.
+  get dayTarget() { return this.waveIdx < 0 ? 0 : (this.waveIdx + 1) / this.waves.length; }
+  seedLocked(k) { const s = C.SEEDS[k]; return !!s.unlock && this.levelIdx === 0 && this.waveIdx + 1 < s.unlock; }
 
   get emboldened() { return 1 + this.lost * C.EMBOLDEN_PER_SHARD; }
   get carried() { return this.thieves.reduce((n, t) => n + t.carrying, 0); }
@@ -96,7 +119,9 @@ export class Game {
     const hits = this.raycaster.intersectObjects(this.world.root.children, true);
     let ground = null;
     this.raycaster.ray.intersectPlane(this.groundPlane, _v) && (ground = _v.clone());
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
     for (const h of hits) {
+      if (!shown(h.object)) continue;
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
       if (o) return { ...o.userData.pick, ground, near: false };
@@ -106,6 +131,7 @@ export class Game {
       let best = null, bd = 1.4;
       this.world.plots.forEach((p, i) => { const d = Math.hypot(p.x - ground.x, p.z - ground.z); if (d < bd) { bd = d; best = { kind: 'plot', index: i }; } });
       this.world.pads.forEach((p, i) => { const d = Math.hypot(p.x - ground.x, p.z - ground.z); if (d < bd) { bd = d; best = { kind: 'pad', index: i }; } });
+      if (this.movingPad !== null) this.world.spots.forEach((p, i) => { const d = Math.hypot(p.x - ground.x, p.z - ground.z); if (p.mesh.visible && d < bd) { bd = d; best = { kind: 'spot', index: i }; } });
       if (best) return { ...best, ground };
     }
     return { kind: 'ground', ground };
@@ -126,6 +152,13 @@ export class Game {
       if (this.hitsPetra(x, y)) { this.aiming = null; this.ui.toast('Cancelled.', 1.2); return; }
       const hit = this.pick(x, y);
       if (hit.ground) this.throwFreeze(hit.ground.x, hit.ground.z);
+      return;
+    }
+    // Moving a pad: tap a glowing spot to put it there; anything else cancels.
+    if (this.movingPad !== null) {
+      const hit = this.pick(x, y);
+      if (hit.kind === 'spot') this.movePad(this.movingPad, hit.index);
+      else { this.cancelMove(); this.ui.toast('Pad stays put.', 1.2); }
       return;
     }
     // Any open menu: a tap outside it just closes it.
@@ -199,7 +232,49 @@ export class Game {
     this.ui.refresh();
   }
 
+  // ---------------- Moving pads (once each, before wave 1) ----------------
+  get canMovePads() { return this.waveIdx < 0 && !this.waveActive; }
+  startMove(i) {
+    const pad = this.world.pads[i];
+    if (!this.canMovePads || pad.moved) { sfx.deny(); return; }
+    this.ui.closeSheet();
+    this.selected = -1;
+    this.movingPad = i;
+    this.showSpots();
+    this.ui.toast('Tap a glowing spot to move the pad there.', 3);
+    this.ui.refresh();
+  }
+  showSpots() {
+    const pads = this.world.pads;
+    for (const sp of this.world.spots) {
+      sp.mesh.visible = this.movingPad !== null && pads.every((p, j) => j === this.movingPad || Math.hypot(p.x - sp.x, p.z - sp.z) >= 3.2);
+    }
+  }
+  cancelMove() {
+    this.movingPad = null;
+    this.showSpots();
+  }
+  movePad(i, spotIdx) {
+    const pad = this.world.pads[i], sp = this.world.spots[spotIdx];
+    const nx = sp.x, nz = sp.z;
+    // swap: the pad's old place becomes a free spot
+    sp.x = pad.x; sp.z = pad.z; sp.mesh.position.set(sp.x, 0.12, sp.z);
+    this.fx.puff(pad.x, 0.4, pad.z);
+    pad.x = nx; pad.z = nz; pad.moved = true; pad.drop = 1;
+    pad.group.position.set(nx, 0, nz);
+    if (pad.tower) { const t = pad.tower; t.x = nx; t.z = nz; t.mesh.position.set(nx, 0.2, nz); }
+    this.movingPad = null;
+    this.showSpots();
+    this.recomputeCombos(pad.tower || undefined);
+    sfx.place();
+    this.fx.ring(nx, nz, '#7fead8', 3);
+    this.fx.sparkle(nx, 0.6, nz, '#c4fff6', 14);
+    this.ui.toast('Moved! (Each pad can move once, before wave 1.)', 2.5);
+    this.ui.refresh();
+  }
+
   tapPad(i) {
+    if (this.selected < 0 && this.canMovePads) return this.ui.openPad(i);
     if (this.selected < 0) {
       this.ui.toast(this.satchel.some(Boolean) ? 'Pick a crystal from your satchel first.' : 'Grow a crystal in the garden, then set it down here.');
       return;
@@ -230,6 +305,7 @@ export class Game {
       this.countdown = Math.min(this.countdown, 14);
       this.ui.toast('Nice! Plant more, or tap "Send wave" when ready.', 5);
       this.tutorial = 4;
+      if (this.levelIdx === 0) setTimeout(() => { if (this.canMovePads && !this.over) this.ui.toast('Tip: before wave 1, tap an empty stone pad to move it.', 4); }, 5500);
     }
   }
 
@@ -404,14 +480,15 @@ export class Game {
 
   // ---------------- Waves ----------------
   sendWave() {
-    if (this.waveActive || this.over || this.waveIdx >= C.WAVES.length - 1) return;
+    if (this.waveActive || this.over || this.waveIdx >= this.waves.length - 1) return;
     if (this.countdown > 1 && this.waveIdx >= 0) {
       const bonus = Math.floor(this.countdown) * C.EARLY_CALL_BONUS;
       if (bonus > 0) { this.glimmer += bonus; this.ui.floater(-8, 2, 17, `+${bonus} early!`); }
     }
     this.waveIdx++;
     this.waveActive = true;
-    const w = C.WAVES[this.waveIdx];
+    if (this.movingPad !== null) this.cancelMove();
+    const w = this.waves[this.waveIdx];
     this.spawnQueue = [];
     for (const [type] of w.groups) this.seenTypes.add(type);
     for (const [type, count, gap, delay] of w.groups) {
@@ -420,7 +497,7 @@ export class Game {
     this.spawnQueue.sort((a, b) => a.at - b.at);
     sfx.wave();
     startMusic(true);
-    this.ui.banner(`Wave ${this.waveIdx + 1}`, w.hint || '');
+    this.ui.banner(w.boss ? 'Boss wave!' : `Wave ${this.waveIdx + 1}`, w.hint || '');
     this.ui.closeSheet();
     this.ui.refresh();
   }
@@ -429,7 +506,7 @@ export class Game {
     const def = C.THIEVES[type];
     const mesh = M.raccoon(def.model || type);
     mesh.scale.setScalar(def.scale);
-    const hpScale = (1 + Math.max(0, this.waveIdx) * C.WAVE_HP_GROWTH) * this.emboldened;
+    const hpScale = (1 + Math.max(0, this.waveIdx) * C.WAVE_HP_GROWTH) * this.level.hpMul * this.emboldened;
     const hpBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#1b1320', depthTest: false }));
     hpBg.scale.set(1, 0.12, 1);
     const hpFg = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#7dff9a', depthTest: false }));
@@ -520,10 +597,12 @@ export class Game {
     if (this.paused || this.over) return;
     dt *= this.speed;
     this.time += dt;
+    // the day moves on with the waves (smoothly, so the sun visibly travels)
+    this.dayP += (this.dayTarget - this.dayP) * Math.min(1, dt * 0.08);
     const L = this.path.length;
 
     // Countdown & spawns
-    if (!this.waveActive && this.waveIdx < C.WAVES.length - 1) {
+    if (!this.waveActive && this.waveIdx < this.waves.length - 1) {
       if (this.firstPlaced || this.waveIdx >= 0) this.countdown -= dt;
       if (this.countdown <= 0) this.sendWave();
     }
@@ -635,11 +714,12 @@ export class Game {
       this.waveActive = false;
       const bonus = 12 + (this.waveIdx + 1) * 3;
       this.glimmer += bonus;
-      if (this.waveIdx >= C.WAVES.length - 1) return this.end(true);
+      if (this.waveIdx >= this.waves.length - 1) return this.end(true);
       this.countdown = C.WAVE_GAP;
       startMusic(false);
       this.ui.banner('Wave cleared!', `+${bonus}✦ glimmer`);
-      if (this.waveIdx === 2) setTimeout(() => this.ui.toast('Citrine seeds unlock next wave!', 3), 1600);
+      if (this.waveIdx === 2 && this.levelIdx === 0) setTimeout(() => this.ui.toast('Citrine seeds unlock next wave!', 3), 1600);
+      if (this.waveIdx === this.waves.length - 2) setTimeout(() => this.ui.toast('Midnight is coming… and so is the Big Bandit.', 3.5), 1600);
       this.ui.refresh();
     }
     this.ui.tick();
@@ -890,6 +970,8 @@ export class Game {
         m.color.set(combo ? '#ffd36b' : C.SEEDS[sel.seed].color);
         m.opacity = combo ? 0.7 + Math.sin(time * 10) * 0.3 : 0.45 + Math.sin(time * 6) * 0.3;
         p.ring.scale.setScalar(combo ? 1.35 + Math.sin(time * 10) * 0.08 : 1);
+      } else if (this.movingPad !== null && this.world.pads[this.movingPad] === p) {
+        m.color.set('#ffd36b'); m.opacity = 0.7 + Math.sin(time * 10) * 0.3; p.ring.scale.setScalar(1.3);
       } else { m.color.set('#ffffff'); m.opacity = p.tower ? 0 : 0.4; p.ring.scale.setScalar(1); }
     }
     for (const l of this.comboLinks) {
@@ -897,6 +979,13 @@ export class Game {
       l.mesh.material.opacity = 0.45 + Math.sin(time * 3 + l.a.x) * 0.2 + l.flash * 0.5;
       l.mesh.scale.x = 1 + l.flash * 2;
     }
+    for (const p of this.world.pads) {
+      if (!p.drop) continue;
+      p.drop = Math.max(0, p.drop - dt * 2.5);
+      p.group.position.y = Math.sin(p.drop * Math.PI) * 1.2;
+    }
+    for (const sp of this.world.spots) if (sp.mesh.visible) { const k = 0.5 + Math.sin(time * 6 + sp.x) * 0.5; sp.mesh.material.opacity = 0.5 + k * 0.5; sp.mesh.scale.setScalar(1 + k * 0.12); }
+    this.world.weather.update(dt, time);
     // Range ring
     if (this.focusTower && this.towers.includes(this.focusTower)) {
       const tw = this.focusTower, def = C.SEEDS[tw.seed];
