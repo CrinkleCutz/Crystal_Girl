@@ -1,2 +1,2 @@
-{ "v": "20261205024206",
-  "files": ["assets/textures/manifest.json","css/style.css","index.html","js/audio.js","js/config.js","js/game.js","js/howto.js","js/levelgen.js","js/levels.js","js/main.js","js/models.js","js/progress.js","js/sky.js","js/textures.js","js/themes.js","js/ui.js","js/update.js","js/util.js","js/version.js","js/world.js"] }
+{ "v": "20261205025209",
+  "files": ["assets/textures/manifest.json","css/style.css","index.html","js/audio.js","js/config.js","js/critters.js","js/game.js","js/howto.js","js/levelgen.js","js/levels.js","js/main.js","js/models.js","js/progress.js","js/sky.js","js/textures.js","js/themes.js","js/ui.js","js/update.js","js/util.js","js/version.js","js/world.js"] }

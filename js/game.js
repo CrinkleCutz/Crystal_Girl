@@ -3,6 +3,7 @@ import * as C from './config.js';
 import { buildWorld } from './world.js';
 import { generateLayout } from './levelgen.js';
 import { LEVELS, makeWaves } from './levels.js';
+import { Life } from './critters.js';
 import * as M from './models.js';
 import { tex } from './textures.js';
 import { sfx, startMusic } from './audio.js';
@@ -62,6 +63,7 @@ export class Game {
     this.level = LEVELS[levelIdx];
     this.layout = generateLayout(levelIdx, seed);
     this.world = buildWorld(this.scene, this.layout, this.level.id);
+    this.life = new Life(this.world, this.level.id, seed);
     this.path = this.world.path;
     this.waves = makeWaves(levelIdx, this.diff);
     this.reset();
@@ -539,6 +541,7 @@ export class Game {
       if (bonus > 0) { this.glimmer += bonus; this.ui.floater(-8, 2, 17, `+${bonus} early!`); }
     }
     this.waveIdx++;
+    this.life.panic(this.ui);
     this.waveActive = true;
     if (this.movingPad !== null) this.cancelMove();
     const w = this.waves[this.waveIdx];
@@ -777,6 +780,7 @@ export class Game {
       this.countdown = C.WAVE_GAP;
       startMusic(false);
       this.ui.banner('Wave cleared!', `+${bonus}✦ glimmer`);
+      this.life.calm();
       if (this.waveIdx === 2 && this.levelIdx === 0) setTimeout(() => this.ui.toast('Citrine seeds unlock next wave!', 3), 1600);
       if (this.waveIdx === this.waves.length - 2) setTimeout(() => this.ui.toast('Midnight is coming… and so is the Big Bandit.', 3.5), 1600);
       this.ui.refresh();
@@ -960,6 +964,7 @@ export class Game {
 
   end(won) {
     this.over = true;
+    if (won) this.life.calm();   // everyone comes out to celebrate
     startMusic(false);
     won ? sfx.win() : sfx.lose();
     this.ui.showEnd(won, this.vaultCount, this.lost);
@@ -968,6 +973,8 @@ export class Game {
   // ---------------- Animation (runs even when paused for idle life) ----------------
   animate(dt, time) {
     const pd = this.paused || this.over ? 0 : dt * this.speed;
+    this.life.night = this.night;
+    this.life.update(this.paused ? 0 : this.over ? dt : pd, this.thieves.filter(t => !t.dead));
     for (const t of this.thieves) {
       const m = t.mesh, u = m.userData;
       const p = this.path.at(t.s);

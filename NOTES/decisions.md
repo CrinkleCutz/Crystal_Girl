@@ -295,3 +295,19 @@ Track architectural and implementation decisions with context and rationale.
 
 **Consequences**:
 - The bots aren't people. Tune with real playtests, especially Normal and Heist Master winter.
+
+### [DEC-016] Living board: seasonal wildlife and villagers who hide from waves
+**Date**: 2026-12-04
+**Status**: Accepted
+
+**Context**:
+- Owner: add seasonal wild animals exploring the map, and villagers who come out of their homes between waves and run back inside, panicking, when a wave starts.
+
+**Decision** (`js/critters.js`, decorative only: never tappable, no effect on play):
+- Animals per season: spring bunnies + ducks · summer gulls (take off when startled) + sideways crabs · autumn squirrels + deer · winter arctic foxes + snow hares. Each wanders between walkable spots and bolts away from any raccoon within 3 units. All scatter when a wave starts.
+- Every house gets a front door on the side facing the road. The 8 houses nearest the road (5 on phones) each have a villager, dressed for the season: sun hats, caps and shades in summer; Halloween witch hats, pumpkin heads, sheet ghosts and scarves in autumn; beanies and puffy coats in winter. Kids are smaller. They carry lanterns after dark.
+- Villagers step out of their door, then wander in short legs that are checked clear of buildings (`world.clearLine`), staying near home. On `sendWave` they get a "!" bubble, throw their arms up, shout (at most 2 shouts per wave) and run home by retracing their own trail. Every leg of the trail was clear, so the way home is too. They come back out 1–5 s after a wave is cleared, and when the level is won.
+
+**Consequences**:
+- `world.walkable` is the single definition of ground walkers may use: inside the board, not in buildings/trees/props/pads/plots/vault/tower/hedge. The road is allowed.
+- Probe `life.mjs` (4 seasons, desktop + phone): 0 frames of anyone standing on blocked ground (apart from a villager on their own doorstep); all villagers inside within 9 s of a wave starting; all back out after it's cleared; lanterns on at night.

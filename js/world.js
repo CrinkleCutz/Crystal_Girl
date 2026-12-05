@@ -120,10 +120,12 @@ export function buildWorld(scene, layout, themeId) {
     }
   }
 
-  // Porch light on the side of a house that faces the road, with a pool of light in front of it.
-  const porchLight = (b, x, z, w, d) => {
+  // Front door on the side of each house that faces the road (villagers live here), and, if the
+  // house is close to the road, a porch light with a pool of light in front of the door.
+  const homes = [];
+  const doorMat = M.mat('#5a3a2a');
+  const addDoor = (b, x, z, w, d) => {
     const near = path.nearest(x, z);
-    if (!near || near.d > Math.max(w, d) / 2 + 4) return;
     b.updateMatrixWorld();
     // which of the house's four faces points most toward the road?
     let best = null;
@@ -132,6 +134,12 @@ export function buildWorld(scene, layout, themeId) {
       const dot = dir.x * (near.x - x) + dir.z * (near.z - z);
       if (!best || dot > best.dot) best = { dot, lx, lz, half };
     }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(best.lz ? 0.7 : 0.08, 1.1, best.lx ? 0.7 : 0.08), doorMat);
+    door.position.set(best.lx * (best.half + 0.02), 0.55, best.lz * (best.half + 0.02));
+    b.add(door);
+    const out = new THREE.Vector3(best.lx, 0, best.lz).applyQuaternion(b.quaternion);
+    homes.push({ x, z, house: b, doorX: x + out.x * (best.half + 0.15), doorZ: z + out.z * (best.half + 0.15), outX: out.x, outZ: out.z, roadDist: near.d });
+    if (near.d > Math.max(w, d) / 2 + 4) return;
     const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), porchMat);
     lantern.position.set(best.lx * (best.half + 0.12) + (best.lz ? 0.45 : 0), 1.35, best.lz * (best.half + 0.12) + (best.lx ? 0.45 : 0));
     b.add(lantern);
@@ -164,7 +172,7 @@ export function buildWorld(scene, layout, themeId) {
         b.position.set(jx, 0, jz);
         b.rotation.y = ((r() * 4) | 0) * Math.PI / 2;
         root.add(b); scenery.push(b);
-        porchLight(b, jx, jz, w, d);
+        addDoor(b, jx, jz, w, d);
       }
       occupy(jx, jz, rad);
     }
@@ -330,8 +338,24 @@ export function buildWorld(scene, layout, themeId) {
   const weather = makeWeather(T.weather, r);
   root.add(weather.points);
 
+  // Can a villager or animal stand here? Not inside buildings/trees/props, the tower, vault, plots
+  // or on a pad; inside the board. (The road is fine: it's a street.)
+  const walkable = (x, z, rad = 0.35) =>
+    Math.abs(x) < 12.6 && z > -18.6 && z < 19.2 &&
+    placed.every(p => Math.hypot(p[0] - x, p[1] - z) >= p[2] * 0.85 + rad) &&
+    pads.every(p => Math.hypot(p.x - x, p.z - z) >= 1.15 + rad) &&
+    Math.hypot(x - VAULT_POS[0], z - VAULT_POS[1]) > 2.5 + rad &&
+    PLOTS.every(([px, pz]) => Math.abs(px - x) > 1.3 + rad || Math.abs(pz - z) > 1.3 + rad) &&
+    Math.hypot(x + 9.5, z + 14.5) > 2.5 + rad && !(x > -8.7 && x < -5.4 && z > -15.6 && z < -13.1) &&
+    !(Math.abs(z - (GARDEN_EDGE - 0.4)) < 0.8 + rad && Math.abs(x - layout.archX) > 1.1);   // hedge, except the arch
+  const clearLine = (ax, az, bx, bz, rad) => {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+    for (let i = 1; i <= n; i++) if (!walkable(ax + (bx - ax) * i / n, az + (bz - az) * i / n, rad)) return false;
+    return true;
+  };
+
   return {
-    root, path, pads: padObjs, spots: spotObjs, plots: plotObjs, vault, shardMeshes, vaultGlow, gate,
+    root, path, pads: padObjs, homes, walkable, clearLine, spots: spotObjs, plots: plotObjs, vault, shardMeshes, vaultGlow, gate,
     canLid: can.userData.lid, nightLights, lightSpots, scenery, weather, theme: T,
     clearSightlines: (camera) => clearSightlines(camera, path, scenery),
   };
